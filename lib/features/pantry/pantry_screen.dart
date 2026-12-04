@@ -5,6 +5,7 @@ import '../../models/pantry_item.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/expiry_utils.dart';
 
+import '../../widgets/app_drawer.dart';
 import '../../widgets/expiry_badge.dart';
 
 import 'pantry_data_source.dart';
@@ -33,6 +34,7 @@ class _PantryScreenState extends State<PantryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      drawer: const AppDrawer(),
       appBar: AppBar(title: const Text('My Pantry')),
       body: StreamBuilder<List<PantryItem>>(
         stream: _items,

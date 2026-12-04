@@ -6,6 +6,7 @@ import '../../utils/expiry_utils.dart';
 
 import '../../widgets/add_item_btn.dart';
 import '../../widgets/expiry_badge.dart';
+import '../../widgets/app_drawer.dart';
 
 import '../pantry/pantry_actions.dart';
 import '../pantry/pantry_data_source.dart';
@@ -32,6 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      drawer: const AppDrawer(),
       appBar: AppBar(title: const Text('Smart Pantry')),
       body: StreamBuilder<List<PantryItem>>(
         stream: _items,

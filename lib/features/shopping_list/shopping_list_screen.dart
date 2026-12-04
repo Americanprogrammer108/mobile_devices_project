@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../product_search/product_search_screen.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_drawer.dart';
 
 class ShoppingListScreen extends StatefulWidget {
   const ShoppingListScreen({super.key});
@@ -80,6 +81,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      drawer: const AppDrawer(),
       appBar: AppBar(
         title: const Text('Shopping List'),
         actions: [
