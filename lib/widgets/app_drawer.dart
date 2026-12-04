@@ -21,6 +21,7 @@ class AppDrawer extends StatelessWidget {
     // Capture before awaiting the dialog in case the widget unmounts.
     final messenger = ScaffoldMessenger.of(context);
 
+    // Making another log out button so users can log out of any tab without opening settings first
     final confirmed = await showDialog<bool>(
       context: context, 
       builder: (dialogContext) => AlertDialog(
