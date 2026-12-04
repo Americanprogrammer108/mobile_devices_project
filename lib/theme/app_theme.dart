@@ -29,20 +29,46 @@ class AppColors {
 }
 
 class AppTheme {
-  static final light = ThemeData(
-    useMaterial3: true,
-    colorScheme: ColorScheme.fromSeed(seedColor: AppColors.bannerGreen),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: AppColors.bannerGreen,
-      foregroundColor: Colors.white,
-      centerTitle: true,
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: AppColors.btnGreen,
-        minimumSize: const Size.fromHeight(48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+  static final light = _build(Brightness.light);
+  static final dark = _build(Brightness.dark);
+
+  /// Builds a Material 3 theme using a shared seed color and custom brand overrides
+  static ThemeData _build(Brightness brightness) {
+    final isLight = brightness == Brightness.light;
+    final scheme = ColorScheme.fromSeed(
+      seedColor: AppColors.bannerGreen,
+      brightness: brightness,
+    );
+
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      
+      // Custom light background -> dark falls back to the generated surface colour
+      scaffoldBackgroundColor: isLight ? AppColors.bgMain : scheme.surface,
+      
+      cardTheme: CardThemeData(
+        color: isLight ? AppColors.bannerWhite : scheme.surfaceContainerHigh,
+        surfaceTintColor: Colors.transparent,
       ),
-    ),
-  );
+      
+      appBarTheme: const AppBarTheme(
+        backgroundColor: AppColors.bannerGreen,
+        foregroundColor: Colors.white,
+        centerTitle: true,
+      ),
+      
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.btnGreen,
+          foregroundColor: Colors.white,
+          minimumSize: const Size.fromHeight(48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      ),
+
+    );
+  }
 }
