@@ -14,6 +14,7 @@ import 'dart:async';
 import 'package:mobile_devices_project/services/expiry_reminder_time.dart';
 import 'package:mobile_devices_project/services/notification_preferences.dart';
 import 'package:mobile_devices_project/services/notification_preferences_repository.dart';
+import 'package:mobile_devices_project/theme/theme_controller.dart';
 
 import 'package:openfoodfacts/openfoodfacts.dart' as off;
 
@@ -30,6 +31,7 @@ Future<void> main() async {
   off.OpenFoodAPIConfiguration.globalCountry = off.OpenFoodFactsCountry.USA;
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await themeController.load();
 
   await startAppServices();
   runApp(const SmartPantryApp());
@@ -175,13 +177,16 @@ class SmartPantryApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Smart Pantry',
-      theme: AppTheme.light,
-      home: const AuthGate(),
-      // Keep the skeleton routes for settings/history/product detail/etc.
-      // Its '/' route is deliberately omitted: AuthGate owns the app entry.
-      routes: {...AppRoutes.routes}..remove('/'),
+    return ListenableBuilder(
+      listenable: themeController,
+      builder: (context, _) => MaterialApp(
+        title: 'Smart Pantry',
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: themeController.mode,
+        home: const AuthGate(),
+        routes: {...AppRoutes.routes}..remove('/'),
+      ),
     );
   }
 }

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../main.dart';
-import '../../theme/app_theme.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../services/notification_preferences.dart';
 import '../../services/notification_preferences_repository.dart';
+import '../../theme/theme_controller.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -24,7 +24,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _savingPreferences = false;
 
   bool cloudSync = true;
-  String theme = 'System Default';
   String units = 'Metric';
 
   @override
@@ -91,7 +90,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.bgMain,
       appBar: AppBar(title: const Text('Settings')),
 
       body: ListView(
@@ -103,7 +101,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
 
           Card(
-            color: AppColors.bannerWhite,
             child: Column(
               children: [
                 SwitchListTile(
@@ -152,7 +149,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
 
           Card(
-            color: AppColors.bannerWhite,
             child: Column(
               children: [
                 ListTile(
@@ -195,19 +191,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
 
           Card(
-            color: AppColors.bannerWhite,
             child: Column(
               children: [
                 ListTile(
                   title: const Text('Theme'),
-                  trailing: DropdownButton<String>(
-                    value: theme,
-                    items: ['System Default', 'Light', 'Dark'].map((item) {
-                      return DropdownMenuItem(value: item, child: Text(item));
-                    }).toList(),
-                    onChanged: (value) {
+                  // Dropdown that lets the user switch between system, light, and dark themes
+                  trailing: DropdownButton<ThemeMode>(
+                    value: themeController.mode,
+                    items: const [
+                      DropdownMenuItem(
+                        value: ThemeMode.system,
+                        child: Text('System Default'),
+                      ),
+                      DropdownMenuItem(
+                        value: ThemeMode.light,
+                        child: Text('Light'),
+                      ),
+                      DropdownMenuItem(
+                        value: ThemeMode.dark,
+                        child: Text('Dark'),
+                      ),
+                    ],
+                    onChanged: (mode) {
+                      if (mode == null) return;
+                      // Updates themeController state and persists the choice
                       setState(() {
-                        theme = value!;
+                        themeController.setMode(mode);
                       });
                     },
                   ),
@@ -270,9 +279,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 if (!context.mounted) return;
 
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Unable to log out: $error'),
-                  ),
+                  SnackBar(content: Text('Unable to log out: $error')),
                 );
               }
             },

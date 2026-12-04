@@ -6,6 +6,7 @@ import '../../utils/expiry_utils.dart';
 
 import '../../widgets/add_item_btn.dart';
 import '../../widgets/expiry_badge.dart';
+import '../../widgets/app_drawer.dart';
 
 import '../pantry/pantry_actions.dart';
 import '../pantry/pantry_data_source.dart';
@@ -32,7 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.bgMain,
+      drawer: const AppDrawer(),
       appBar: AppBar(title: const Text('Smart Pantry')),
       body: StreamBuilder<List<PantryItem>>(
         stream: _items,
@@ -51,8 +52,6 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.all(10),
             children: [
               Card(
-                color: AppColors.bannerWhite,
-                surfaceTintColor: Colors.transparent,
                 child: Padding(
                   padding: const EdgeInsets.all(10),
                   child: Column(
@@ -72,7 +71,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             _stat(
                               Icons.inventory_2,
-                              AppColors.fontGreen,
+                              Theme.of(context).colorScheme.primary,
                               items.length,
                               'Items',
                             ),
@@ -106,9 +105,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   const Spacer(),
                   TextButton(
                     onPressed: widget.onSeeAll,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.fontGreen,
-                    ),
                     child: const Text('See All'),
                   ),
                 ],
@@ -121,8 +117,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 )
               else
                 Card(
-                  color: AppColors.bannerWhite,
-                  surfaceTintColor: Colors.transparent,
                   child: Column(
                     children: [
                       for (final item in soon.take(8))
