@@ -87,7 +87,7 @@ class _PantryScreenState extends State<PantryScreen> {
                           final days = daysUntilExpiry(item);
                           final date = item.expirationDate;
                           return ListTile(
-                            tileColor: AppColors.bannerWhite,
+                            tileColor: Theme.of(context).cardTheme.color,
                             title: Text(item.name),
                             subtitle: Text(
                               '${quantityLabel(item)}\n'

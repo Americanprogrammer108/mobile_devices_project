@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../product_search/product_search_screen.dart';
+import '../../theme/app_theme.dart';
 
 class ShoppingListScreen extends StatefulWidget {
   const ShoppingListScreen({super.key});
@@ -125,15 +126,15 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: currentFilter == filter
-                      ? Colors.green
-                      : Colors.grey.shade200,
+                      ? AppColors.btnGreen
+                      : Theme.of(context).colorScheme.surfaceContainerHighest,
                 ),
                 child: Text(
                   '$filter ${(filter != 'All' ? {getFilterCounts(filter)} : '')}',
                   style: TextStyle(
                     color: currentFilter == filter
                         ? Colors.white
-                        : Colors.grey.shade800,
+                        : Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
               );
@@ -193,7 +194,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
         children: [
           Checkbox(
             value: purchased,
-            activeColor: Colors.green,
+            activeColor: AppColors.btnGreen,
             onChanged: (value) {
               setState(() {
                 product['purchased'] = value!;
@@ -256,7 +257,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
           ),
 
           IconButton(
-            icon: const Icon(Icons.delete, color: Colors.red),
+            icon: const Icon(Icons.delete, color: AppColors.iconRed),
             onPressed: () {
               setState(() {
                 mockProducts.remove(product);

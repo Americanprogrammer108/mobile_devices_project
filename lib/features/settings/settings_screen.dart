@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../main.dart';
-import '../../theme/app_theme.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -91,7 +90,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.bgMain,
       appBar: AppBar(title: const Text('Settings')),
 
       body: ListView(
@@ -103,7 +101,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
 
           Card(
-            color: AppColors.bannerWhite,
             child: Column(
               children: [
                 SwitchListTile(
@@ -152,7 +149,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
 
           Card(
-            color: AppColors.bannerWhite,
             child: Column(
               children: [
                 ListTile(
@@ -195,7 +191,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
 
           Card(
-            color: AppColors.bannerWhite,
             child: Column(
               children: [
                 ListTile(
