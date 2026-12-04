@@ -4,16 +4,21 @@ import 'package:flutter/material.dart';
 import '../routing/app_routes.dart';
 import '../theme/app_theme.dart';
 
+/// Navigation drawer with links to secondary screens and account sign-out.
 class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key});
 
+  // Close the drawer before pushing so it isn't left open when returning.
   void _open(BuildContext context, String route) {
     final navigator = Navigator.of(context);
     navigator.pop();
     navigator.pushNamed(route);
   }
 
+  /// Prompts for confirmation before signing out of Firebase Auth.
   Future<void> _logOut(BuildContext context) async {
+
+    // Capture before awaiting the dialog in case the widget unmounts.
     final messenger = ScaffoldMessenger.of(context);
 
     final confirmed = await showDialog<bool>(
