@@ -3,6 +3,8 @@ import '../product_search/product_search_screen.dart';
 import '../../models/shopping_item.dart';
 import 'shopping_list_data_source.dart';
 import '../../models/product_search_mode.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/app_drawer.dart';
 
 class ShoppingListScreen extends StatefulWidget {
   const ShoppingListScreen({super.key});
@@ -210,6 +212,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      drawer: const AppDrawer(),
       appBar: AppBar(
         title: const Text('Shopping List'),
         actions: [
@@ -293,11 +296,11 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: selected
-                              ? Colors.green
-                              : Colors.grey.shade200,
+                              ? AppColors.btnGreen
+                              : Theme.of(context).colorScheme.surfaceContainerHighest,
                           foregroundColor: selected
                               ? Colors.white
-                              : Colors.grey.shade800,
+                              : Theme.of(context).colorScheme.onSurface,
                         ),
                         child: Text(
                           '$filter (${getFilterCounts(filter, items)})',
@@ -339,7 +342,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
 
       leading: Checkbox(
         value: item.purchased,
-        activeColor: Colors.green,
+        activeColor: AppColors.btnGreen,
         onChanged: (value) {
           if (value != null) {
             _updatePurchased(item, value);
@@ -384,7 +387,7 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
           IconButton(
             icon: const Icon(
               Icons.delete,
-              color: Colors.red,
+              color: AppColors.iconRed,
             ),
             onPressed: () => _deleteItem(item),
           ),
