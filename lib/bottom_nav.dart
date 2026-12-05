@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:mobile_devices_project/screens/product_lookup_page.dart';
 
 import 'features/home/home_screen.dart';
 import 'features/pantry/pantry_screen.dart';

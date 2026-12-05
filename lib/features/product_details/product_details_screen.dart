@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../services/open_food_facts_service.dart';
-import '../../routing/app_routes.dart';
 import '../../models/pantry_item.dart';
 import '../../models/shopping_item.dart'; 
 import 'package:mobile_devices_project/features/pantry/pantry_data_source.dart';
