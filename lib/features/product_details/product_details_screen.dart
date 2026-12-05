@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import '../../services/open_food_facts_service.dart';
 import '../../routing/app_routes.dart';
 import '../../models/pantry_item.dart';
+import '../../models/shopping_item.dart'; 
 import 'package:mobile_devices_project/features/pantry/pantry_data_source.dart';
+import 'package:mobile_devices_project/features/shopping_list/shopping_list_data_source.dart';
 
 class ProductDetailsScreen extends StatefulWidget {
   final String? barcode;
@@ -226,6 +228,51 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             },
             icon: const Icon(Icons.add_shopping_cart),
             label: const Text('Add to Pantry'),
+            style: ElevatedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+
+          // Action Button to Add to Shopping List
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            onPressed: () async {
+              try {
+                // 1. Create a ShoppingItem with all required fields
+                final shoppingItem = ShoppingItem(
+                  id: DateTime.now().millisecondsSinceEpoch.toString(),
+                  name: name,
+                  quantity: 1, // Default quantity
+                );
+
+                // 2. Save it to your shopping list data source
+                await shoppingListDataSource.addItem(shoppingItem);
+
+                if (!context.mounted) return;
+
+                // 3. Show success feedback and return to the previous screen
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('$name added to your shopping list!'),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+                Navigator.pop(context);
+              } catch (e) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Failed to add to shopping list: $e'),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              }
+            },
+            icon: const Icon(Icons.playlist_add),
+            label: const Text('Add to Shopping List'),
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(

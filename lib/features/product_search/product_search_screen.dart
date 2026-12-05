@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -5,7 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../../routing/app_routes.dart';
 import 'package:openfoodfacts/openfoodfacts.dart';
-import '../../screens/scanner_page.dart';
+import '../../screens/product_lookup_page.dart';
 import '../../models/product_search_mode.dart';
 
 class ProductSearchScreen extends StatefulWidget {
@@ -21,12 +23,12 @@ class ProductSearchScreen extends StatefulWidget {
 }
 
 class _ProductSearchScreenState extends State<ProductSearchScreen> {
-
   final _controller = TextEditingController();
   List<Product> _results = [];
   bool _loading = false;
   String? _error;
   int _requestId = 0;
+  Timer? _searchDebounce;
 
   static const List<ProductField> _fields = [
     ProductField.BARCODE,
@@ -48,6 +50,7 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -123,11 +126,12 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
     Navigator.pushNamed(
       context,
       AppRoutes.productDetails,
-      arguments: product,
+      arguments: _productData(product),
     );
   }
 
   Future<void> _search() async {
+    _searchDebounce?.cancel();
     final query = _controller.text.trim();
     if (query.isEmpty) {
       ++_requestId;
@@ -185,51 +189,10 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
     }
   }
 
-  Future<void> _scanBarcode() async {
-    final barcode = await Navigator.of(
+  void _openProductLookup() {
+    Navigator.of(
       context,
-    ).push<String>(MaterialPageRoute(builder: (_) => const ScannerPage()));
-    if (!mounted || barcode == null || barcode.isEmpty) return;
-
-    _controller.text = barcode;
-    await _lookupBarcode(barcode);
-  }
-
-  Future<void> _lookupBarcode(String barcode) async {
-    final requestId = ++_requestId;
-    setState(() {
-      _loading = true;
-      _error = null;
-      _results = [];
-    });
-
-    try {
-      final result = await OpenFoodAPIClient.getProductV3(
-        ProductQueryConfiguration(
-          barcode,
-          language: OpenFoodFactsLanguage.ENGLISH,
-          fields: _fields,
-          version: ProductQueryVersion.latestVersion,
-        ),
-      );
-      if (!mounted || requestId != _requestId) return;
-      final product = result.product;
-      setState(() {
-        _results = product == null ? const [] : [product];
-        _error = product == null ? 'Product not found.' : null;
-        _loading = false;
-      });
-    } catch (error, stackTrace) {
-      if (!mounted || requestId != _requestId) return;
-      debugPrint('Open Food Facts barcode lookup failed: $error');
-      debugPrintStack(stackTrace: stackTrace);
-      setState(() {
-        _error = kDebugMode
-            ? 'Open Food Facts lookup failed: $error'
-            : 'Could not reach Open Food Facts. Check your connection.';
-        _loading = false;
-      });
-    }
+    ).push(MaterialPageRoute<void>(builder: (_) => const ProductLookupPage()));
   }
 
   Widget _productImage(Product product) {
@@ -369,7 +332,6 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-
     final showingHistory = _controller.text.trim().isEmpty && !_loading;
 
     return Scaffold(
@@ -389,27 +351,38 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
               controller: _controller,
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _search(),
-              onChanged: (_) {
-                ++_requestId;
+              onChanged: (value) {
+                _searchDebounce?.cancel();
+                final requestId = ++_requestId;
+                final query = value.trim();
                 setState(() {
-                  _loading = false;
+                  _loading = query.isNotEmpty;
                   _error = null;
                   _results = [];
                 });
+                if (query.isNotEmpty) {
+                  _searchDebounce = Timer(
+                    const Duration(milliseconds: 400),
+                    () {
+                      if (mounted && requestId == _requestId) {
+                        _search();
+                      }
+                    },
+                  );
+                }
               },
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                hintText: 'Search products by name',
+                hintText: 'Search for a product (e.g., "nutella")',
                 suffixIcon: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.qr_code_scanner),
-                      onPressed: _scanBarcode,
-                    ),
-                    IconButton(
                       icon: const Icon(Icons.search),
                       onPressed: _search,
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.qr_code_scanner),
+                      onPressed: _openProductLookup,
                     ),
                   ],
                 ),
@@ -421,16 +394,11 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
             const SizedBox(height: 12),
             Text(
               showingHistory ? 'Recent searches' : 'Search Results',
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
             Expanded(
-              child: showingHistory
-                  ? _buildRecentSearches()
-                  : _buildResults()
+              child: showingHistory ? _buildRecentSearches() : _buildResults(),
             ),
           ],
         ),
