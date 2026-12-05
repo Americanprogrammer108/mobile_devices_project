@@ -44,9 +44,18 @@ class FireStonePantryDataSource implements PantryDataSource {
         .map((snapshot) => snapshot.docs.map(_fromDoc).toList());
   }
 
-  //Placeholder until the shopping list has a backend
+  // Sends the number of shopping list items not bought yet every time it changes
   @override
-  Stream<int> watchShoppingListCount() => Stream.value(0);
+  Stream<int> watchShoppingListCount() {
+    return _service.items.parent!
+        .collection('shoppingList')
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .where((doc) => doc.data()['purchased'] != true)
+              .length,
+        );
+  }
 
   //Saves a new item to Firestore
   @override
