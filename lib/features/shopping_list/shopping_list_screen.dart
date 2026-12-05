@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import '../product_search/product_search_screen.dart';
-import '../../theme/app_theme.dart';
-import '../../widgets/app_drawer.dart';
+import '../../models/shopping_item.dart';
+import 'shopping_list_data_source.dart';
+import '../../models/product_search_mode.dart';
 
 class ShoppingListScreen extends StatefulWidget {
   const ShoppingListScreen({super.key});
@@ -12,76 +13,203 @@ class ShoppingListScreen extends StatefulWidget {
 
 class _ShoppingListScreenState extends State<ShoppingListScreen> {
   // Filters (all, toBuy, purchased) for the shopping list
-  static const List<String> filters = ['All', 'To Buy', 'Purchased'];
-
-  static String currentFilter = 'All';
-
-  // mock products for the shopping list (name and default image)
-  final List<Map<String, dynamic>> mockProducts = [
-    {
-      'name': 'Milk',
-      'image': const Icon(Icons.local_drink),
-      'purchased': false,
-      'quantity': 1,
-    },
-    {
-      'name': 'Bananas',
-      'image': const Icon(Icons.apple),
-      'purchased': false,
-      'quantity': 6,
-    },
-    {
-      'name': 'Bread',
-      'image': const Icon(Icons.bakery_dining),
-      'purchased': false,
-      'quantity': 1,
-    },
-    {
-      'name': 'Chicken',
-      'image': const Icon(Icons.set_meal),
-      'purchased': false,
-      'quantity': 2,
-    },
-    {
-      'name': 'Tomatoes',
-      'image': const Icon(Icons.local_florist),
-      'purchased': false,
-      'quantity': 4,
-    },
-    {
-      'name': 'Pasta',
-      'image': const Icon(Icons.dinner_dining),
-      'purchased': false,
-      'quantity': 1,
-    },
-    {
-      'name': 'Eggs',
-      'image': const Icon(Icons.egg),
-      'purchased': true,
-      'quantity': 1,
-    },
-    {
-      'name': 'Onions',
-      'image': const Icon(Icons.spa),
-      'purchased': true,
-      'quantity': 3,
-    },
+  static const List<String> filters = [
+    'All',
+    'To Buy',
+    'Purchased',
   ];
 
-  int getFilterCounts(String filter) {
+  final _items = shoppingListDataSource.watchItems();
+
+  String currentFilter = 'All';
+
+  int getFilterCounts(
+      String filter,
+      List<ShoppingItem> items,
+      ) {
     if (filter == 'To Buy') {
-      return mockProducts.where((product) => !product['purchased']).length;
+      return items.where((item) => !item.purchased).length;
     } else if (filter == 'Purchased') {
-      return mockProducts.where((product) => product['purchased']).length;
-    } else {
-      return mockProducts.length;
+      return items.where((item) => item.purchased).length;
+    }
+
+    return items.length;
+  }
+
+  // ADD
+  Future<void> _showAddItemDialog() async {
+    String name = '';
+    String quantity = '1';
+
+    final formKey = GlobalKey<FormState>();
+
+    final item = await showDialog<ShoppingItem>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Add an Item'),
+          content: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  decoration: const InputDecoration(
+                    labelText: 'Item name',
+                  ),
+                  onChanged: (value) => name = value,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Enter an item name';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  initialValue: '1',
+                  decoration: const InputDecoration(
+                    labelText: 'Quantity',
+                  ),
+                  keyboardType: TextInputType.number,
+                  onChanged: (value) => quantity = value,
+                  validator: (value) {
+                    final number = int.tryParse(value ?? '');
+
+                    if (number == null || number < 1) {
+                      return 'Enter a valid quantity';
+                    }
+                    return null;
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (!formKey.currentState!.validate()) {
+                  return;
+                }
+
+                Navigator.pop(
+                  dialogContext,
+                  ShoppingItem(
+                    id: '',
+                    name: name.trim(),
+                    quantity: int.parse(quantity),
+                    purchased: false,
+                  ),
+                );
+              },
+              child: const Text('Add Item'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (item == null || !mounted) return;
+
+    try {
+      await shoppingListDataSource.addItem(item);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${item.name} added to shopping list'),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to add shopping item.'),
+        ),
+      );
     }
   }
+  // END ADD
+
+  // UPDATE
+  Future<void> _updatePurchased(
+      ShoppingItem item,
+      bool purchased,
+      ) async {
+    try {
+      await shoppingListDataSource.updatePurchased(
+        item.id,
+        purchased,
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to update shopping item.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _updateQuantity(
+      ShoppingItem item,
+      int quantity,
+      ) async {
+    if (quantity < 1 || item.purchased) return;
+
+    try {
+      await shoppingListDataSource.updateQuantity(
+        item.id,
+        quantity,
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to update quantity.'),
+        ),
+      );
+    }
+  }
+  // END UPDATE
+
+  // DELETE
+  Future<void> _deleteItem(ShoppingItem item) async {
+    try {
+      await shoppingListDataSource.deleteItem(item.id);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${item.name} removed from shopping list'),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to delete shopping item.'),
+        ),
+      );
+    }
+  }
+  // END DELETE
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      drawer: const AppDrawer(),
       appBar: AppBar(
         title: const Text('Shopping List'),
         actions: [
@@ -91,180 +219,174 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const ProductSearchScreen(),
+                  builder: (context) => const ProductSearchScreen(
+                    mode: ProductSearchMode.shoppingList,
+                  ),
                 ),
               );
             },
           ),
           IconButton(
             icon: const Icon(Icons.add),
-            onPressed: () {
-              // dialog to add a new item
-              showDialog(
-                context: context,
-                builder: (BuildContext context) {
-                  return AlertDialog(
-                    title: const Text('Add an Item'),
-                    // content: Import the add item manually widget here
-                    content: const Text('Add item widget to be added'),
-                  );
-                },
-              );
-            },
+            onPressed: _showAddItemDialog,
           ),
         ],
       ),
-      body: Column(
-        children: [
-          const Padding(padding: EdgeInsets.all(8.0)),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: filters.map((filter) {
-              return ElevatedButton(
-                onPressed: () {
-                  setState(() {
-                    currentFilter = filter;
-                  });
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: currentFilter == filter
-                      ? AppColors.btnGreen
-                      : Theme.of(context).colorScheme.surfaceContainerHighest,
+      body: StreamBuilder<List<ShoppingItem>>(
+        stream: _items,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Center(
+              child: Text('Unable to load shopping list.'),
+            );
+          }
+
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
+
+          final items = snapshot.data ?? [];
+
+          final filteredItems = items.where((item) {
+            if (currentFilter == 'To Buy') {
+              return !item.purchased;
+            }
+
+            if (currentFilter == 'Purchased') {
+              return item.purchased;
+            }
+
+            return true;
+          }).toList();
+
+          // Display unpurchased items first.
+          filteredItems.sort((a, b) {
+            if (a.purchased == b.purchased) {
+              return a.name.toLowerCase()
+                  .compareTo(b.name.toLowerCase());
+            }
+
+            return a.purchased ? 1 : -1;
+          });
+
+          return Column(
+            children: [
+              const SizedBox(height: 8),
+
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: filters.map((filter) {
+                    final selected = currentFilter == filter;
+
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                      ),
+                      child: ElevatedButton(
+                        onPressed: () {
+                          setState(() {
+                            currentFilter = filter;
+                          });
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: selected
+                              ? Colors.green
+                              : Colors.grey.shade200,
+                          foregroundColor: selected
+                              ? Colors.white
+                              : Colors.grey.shade800,
+                        ),
+                        child: Text(
+                          '$filter (${getFilterCounts(filter, items)})',
+                        ),
+                      ),
+                    );
+                  }).toList(),
                 ),
-                child: Text(
-                  '$filter ${(filter != 'All' ? {getFilterCounts(filter)} : '')}',
-                  style: TextStyle(
-                    color: currentFilter == filter
-                        ? Colors.white
-                        : Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-
-          Expanded(
-            child: ListView(
-              children: [
-                if (currentFilter == 'All' || currentFilter == 'To Buy')
-                  buildProductSection('To Buy', false),
-                if (currentFilter == 'All' || currentFilter == 'Purchased')
-                  buildProductSection('Purchased', true),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // build product sections
-  Widget buildProductSection(String title, bool purchased) {
-    final products = mockProducts
-        .where((product) => product['purchased'] == purchased)
-        .toList();
-
-    if (products.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (products.isNotEmpty && purchased && currentFilter == 'All')
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            child: Text(
-              title,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-          ),
-
-        // Products belonging to this section
-        ...products.map((product) => buildProductRow(product)),
-      ],
-    );
-  }
-
-  // build product rows
-  Widget buildProductRow(Map<String, dynamic> product) {
-    final bool purchased = product['purchased'];
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Row(
-        children: [
-          Checkbox(
-            value: purchased,
-            activeColor: AppColors.btnGreen,
-            onChanged: (value) {
-              setState(() {
-                product['purchased'] = value!;
-              });
-            },
-          ),
-
-          Expanded(
-            child: Opacity(
-              opacity: purchased ? 0.4 : 1.0,
-              child: Row(
-                children: [
-                  SizedBox(width: 40, child: product['image']),
-
-                  const SizedBox(width: 10),
-
-                  Expanded(
-                    child: Text(
-                      product['name'],
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
               ),
+
+              Expanded(
+                child: filteredItems.isEmpty
+                    ? Center(
+                  child: Text(
+                    items.isEmpty
+                        ? 'Your shopping list is empty.'
+                        : 'No items in this category.',
+                  ),
+                )
+                    : ListView.builder(
+                  itemCount: filteredItems.length,
+                  itemBuilder: (context, index) {
+                    return buildProductRow(
+                      filteredItems[index],
+                    );
+                  },
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget buildProductRow(ShoppingItem item) {
+    return ListTile(
+      key: ValueKey(item.id),
+
+      leading: Checkbox(
+        value: item.purchased,
+        activeColor: Colors.green,
+        onChanged: (value) {
+          if (value != null) {
+            _updatePurchased(item, value);
+          }
+        },
+      ),
+
+      title: Text(
+        item.name,
+        style: TextStyle(
+          decoration: item.purchased
+              ? TextDecoration.lineThrough
+              : TextDecoration.none,
+        ),
+      ),
+
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.remove),
+            onPressed: item.purchased || item.quantity <= 1
+                ? null
+                : () => _updateQuantity(
+              item,
+              item.quantity - 1,
             ),
           ),
 
-          // Quantity controls
-          Opacity(
-            opacity: purchased ? 0.4 : 1.0,
-            child: Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.remove),
-                  onPressed: purchased
-                      ? null
-                      : () {
-                          setState(() {
-                            if (product['quantity'] > 1) {
-                              product['quantity']--;
-                            }
-                          });
-                        },
-                ),
+          Text('${item.quantity}'),
 
-                Text('${product['quantity']}'),
-
-                IconButton(
-                  icon: const Icon(Icons.add),
-                  onPressed: purchased
-                      ? null
-                      : () {
-                          setState(() {
-                            product['quantity']++;
-                          });
-                        },
-                ),
-              ],
+          IconButton(
+            icon: const Icon(Icons.add),
+            onPressed: item.purchased
+                ? null
+                : () => _updateQuantity(
+              item,
+              item.quantity + 1,
             ),
           ),
 
           IconButton(
-            icon: const Icon(Icons.delete, color: AppColors.iconRed),
-            onPressed: () {
-              setState(() {
-                mockProducts.remove(product);
-              });
-            },
+            icon: const Icon(
+              Icons.delete,
+              color: Colors.red,
+            ),
+            onPressed: () => _deleteItem(item),
           ),
         ],
       ),
