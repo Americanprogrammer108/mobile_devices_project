@@ -19,7 +19,7 @@ Future<void> addPantryItem(BuildContext context) async {
   //Stop if the user pressed Cancel or left the screen
   if (item == null || !context.mounted) return;
   await _run(
-    context,
+    ScaffoldMessenger.of(context),
     () => pantryDataSource.addItem(item),
     '${item.name} added to pantry.',
   );
@@ -39,7 +39,7 @@ Future<void> editPantryItem(BuildContext context, PantryItem exisiting) async {
   //Stop if the user pressed Cancel or left the screen
   if (item == null || !context.mounted) return;
   await _run(
-    context,
+    ScaffoldMessenger.of(context),
     () => pantryDataSource.updateItem(item),
     '${item.name} updated',
   );
@@ -72,11 +72,19 @@ Future<void> deletePantryItem(BuildContext context, PantryItem item) async {
 
   // Stop unless the user pressed delete
   if (confirmed != true || !context.mounted) return;
-  await _run(
-    context,
-    () => pantryDataSource.deleteItem(item.id),
-    '${item.name} deleted',
-  );
+
+  final messenger = ScaffoldMessenger.of(context);
+
+  try {
+    final restore = await pantryDataSource.deleteItem(item.id);
+    _showMessage(
+      messenger,
+      '${item.name} deleted',
+      onUndo: () => _run(messenger, restore, '${item.name} restored'),
+    );
+  } catch (error) {
+    _showMessage(messenger, 'Something went wrong: $error');
+  }
 }
 
 /**
@@ -85,7 +93,7 @@ Future<void> deletePantryItem(BuildContext context, PantryItem item) async {
  */
 ///
 Future<void> _run(
-  BuildContext context,
+  ScaffoldMessengerState messenger,
   Future<void> Function() action,
   String successMessage,
 ) async {
@@ -96,18 +104,28 @@ Future<void> _run(
   } catch (error) {
     message = 'Something went wrong: $error';
   }
+  _showMessage(messenger, message);
+}
 
-  //The screen may have closed while saving
-  if (!context.mounted) return;
+void _showMessage(
+  ScaffoldMessengerState messenger,
+  String message, {
+  VoidCallback? onUndo,
+}) {
+  if (!messenger.mounted) return;
 
-  //Remove any old snackbar, then show the new one
-  ScaffoldMessenger.of(context)
+  messenger
     ..clearSnackBars()
     ..showSnackBar(
       SnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.fromLTRB(15, 0, 16, 70),
+        duration: Duration(seconds: onUndo == null ? 4 : 6),
+        persist: false,
+        action: onUndo == null
+            ? null
+            : SnackBarAction(label: 'Undo', onPressed: onUndo),
       ),
     );
 }

@@ -157,7 +157,7 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
         const PageNumber(page: 1),
         const SortBy(option: SortOption.POPULARITY),
       ],
-      version: ProductQueryVersion.v3,
+      version: ProductQueryVersion.latestVersion,
     );
 
     try {
@@ -209,7 +209,7 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
           barcode,
           language: OpenFoodFactsLanguage.ENGLISH,
           fields: _fields,
-          version: ProductQueryVersion.v3,
+          version: ProductQueryVersion.latestVersion,
         ),
       );
       if (!mounted || requestId != _requestId) return;

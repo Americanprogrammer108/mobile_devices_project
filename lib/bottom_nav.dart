@@ -4,7 +4,6 @@ import 'package:mobile_devices_project/screens/product_lookup_page.dart';
 import 'features/home/home_screen.dart';
 import 'features/pantry/pantry_screen.dart';
 import 'features/shopping_list/shopping_list_screen.dart';
-import 'routing/app_routes.dart';
 
 class BottomNav extends StatefulWidget {
   const BottomNav({super.key});
@@ -24,42 +23,9 @@ class _BottomNavState extends State<BottomNav> {
   ];
 
   void _onTabTapped(int index) {
-    if (index == 4) {
-      _openMoreMenu();
-    } else {
-      setState(() {
-        _currentTab = index;
-      });
-    }
-  }
-
-  void _openMoreMenu() {
-    showModalBottomSheet(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.history),
-              title: const Text('History'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                Navigator.pushNamed(context, AppRoutes.history);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.settings_outlined),
-              title: const Text('Settings'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                Navigator.pushNamed(context, AppRoutes.settings);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
+    setState(() {
+      _currentTab = index;
+    });
   }
 
   @override
@@ -80,7 +46,6 @@ class _BottomNavState extends State<BottomNav> {
             label: 'List',
           ),
           NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
-          NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
         ],
       ),
     );

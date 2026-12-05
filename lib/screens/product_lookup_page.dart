@@ -3,6 +3,7 @@ import 'package:openfoodfacts/openfoodfacts.dart';
 import 'add_to_pantry_page.dart';
 import './scanner_page.dart';
 import '../services/pantry_category_mapper.dart';
+import '../widgets/app_drawer.dart';
 
 class ProductLookupPage extends StatefulWidget {
   final String? initialBarcode;
@@ -105,6 +106,7 @@ class _ProductLookupPageState extends State<ProductLookupPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      drawer: Navigator.canPop(context) ? null : const AppDrawer(),
       appBar: AppBar(title: const Text('Product lookup')),
       body: ListView(
         padding: const EdgeInsets.all(16),

@@ -22,7 +22,10 @@ abstract class PantryDataSource {
 
   Future<void> addItem(PantryItem item);
   Future<void> updateItem(PantryItem item);
-  Future<void> deleteItem(String id);
+
+  // Deleting takes time and when it finishes it gives you a func.
+  // Calling that func puts the item back, which also takes time
+  Future<Future<void> Function()> deleteItem(String id);
 }
 
 /**
@@ -63,7 +66,17 @@ class FireStonePantryDataSource implements PantryDataSource {
 
   // Deletes an item. Its remind is cancelled once the document is gone
   @override
-  Future<void> deleteItem(String id) => _service.items.doc(id).delete();
+  Future<Future<void> Function()> deleteItem(String id) async {
+    final doc = _service.items.doc(id);
+
+    //Keep every saved field so Undo restores the item exactly
+    final data = (await doc.get()).data();
+    await doc.delete();
+
+    return () async {
+      if (data != null) await doc.set(data);
+    };
+  }
 
   // Builds the data saved to Firestore for an item
   Map<String, dynamic> _toData(PantryItem item) {
@@ -152,8 +165,11 @@ class SamplePantryDataSource implements PantryDataSource {
   }
 
   @override
-  Future<void> deleteItem(String id) async {
+  Future<Future<void> Function()> deleteItem(String id) async {
+    final before = _items;
     _publish(_items.where((item) => item.id != id).toList());
+    return () async =>
+        _publish([..._items, ...before.where((item) => item.id == id)]);
   }
 
   // Saves the new list and sends it to the other screens

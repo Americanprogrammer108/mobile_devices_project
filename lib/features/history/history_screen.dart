@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -137,13 +138,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               .toList();
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text('History'),
-        centerTitle: true,
-        backgroundColor: const Color(0xFF176437),
-        foregroundColor: Colors.white,
-      ),
+      appBar: AppBar(title: const Text('History')),
       body: Column(
         children: [
           // List of options for filters
@@ -160,9 +155,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   child: ChoiceChip(
                     label: Text(filter),
                     selected: isSelected,
-                    selectedColor: const Color(0xFF258346),
+                    selectedColor: AppColors.btnGreen,
                     labelStyle: TextStyle(
-                      color: isSelected ? Colors.white : Colors.black87,
+                      color: isSelected
+                          ? Colors.white
+                          : Theme.of(context).colorScheme.onSurface,
                     ),
                     onSelected: (_) {
                       setState(() {
