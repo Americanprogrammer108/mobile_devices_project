@@ -1,0 +1,4 @@
+enum ProductSearchMode {
+  pantry,
+  shoppingList,
+}

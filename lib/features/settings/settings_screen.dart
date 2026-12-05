@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../changepassword.dart';
 import '../../main.dart';
 import '../../theme/app_theme.dart';
 
@@ -244,21 +245,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
 
+          // ElevatedButton(
+          //   onPressed: () async {
+          //     await notificationService.showTestNotificationNow();
+          //   },
+          //   child: const Text('Test Notification Now'),
+          // ),
+          //
+          // ElevatedButton(
+          //   onPressed: () async {
+          //     await notificationService.scheduleTestNotification();
+          //   },
+          //   child: const Text('Test Scheduled Notification'),
+          // ),
+
           ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.yellow,
+              // foregroundColor: Colors.red,
+            ),
             onPressed: () async {
-              await notificationService.showTestNotificationNow();
+              final changed = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (_) => const ChangePasswordScreen(),
+                ),
+              );
+
+              if (changed == true && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Password updated.')),
+                );
+              }
             },
-            child: const Text('Test Notification Now'),
+            child: Text("Change password"),
+
           ),
 
           ElevatedButton(
-            onPressed: () async {
-              await notificationService.scheduleTestNotification();
-            },
-            child: const Text('Test Scheduled Notification'),
-          ),
-
-          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              // foregroundColor: Colors.red,
+            ),
             onPressed: () async {
               try {
                 await FirebaseAuth.instance.signOut();
@@ -276,7 +303,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 );
               }
             },
-            child: const Text('Log out'),
+            child: const Text('Log out', style: TextStyle(color: Colors.white)),
+
           ),
         ],
       ),
