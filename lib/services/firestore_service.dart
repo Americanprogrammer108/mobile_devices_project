@@ -15,6 +15,19 @@ class FirestoreService {
         .collection('items');
   }
 
+  CollectionReference<Map<String, dynamic>> get shoppingList {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      throw StateError('User must be signed in.');
+    }
+
+    return FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .collection('shoppingList');
+  }
+
   // final CollectionReference<Map<String, dynamic>> _pantry =
   // FirebaseFirestore.instance.collection('pantry_items');
   //
