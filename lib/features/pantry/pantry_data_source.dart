@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../services/firestore_service.dart';
 import '../../services/expiry_reminder_time.dart';
 import '../../models/pantry_item.dart';
+import '../history/history_data_source.dart';
 
 /**
  * The blueprint that the pantry data source must be able to do
@@ -65,6 +66,20 @@ class FireStonePantryDataSource implements PantryDataSource {
       'createdAt': FieldValue.serverTimestamp(),
       'createdBy': FirebaseAuth.instance.currentUser?.uid,
     });
+    try {
+      await historyDataSource.addHistory({
+        'name': item.name,
+        'activity': 'Added',
+        'details': 'Added to pantry',
+        'category': item.category,
+        'quantity': '${item.quantity} ${item.unit}'.trim(),
+        'expirationDate':
+            item.expirationDate?.toIso8601String().split('T').first ??
+            'Not added',
+      });
+    } catch (error) {
+      print('Unable to save history: $error');
+    }
   }
 
   // Saves changes to an existing item
