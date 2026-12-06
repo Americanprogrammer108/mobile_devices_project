@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
+import 'history_data_source.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -11,47 +12,7 @@ class HistoryScreen extends StatefulWidget {
 class _HistoryScreenState extends State<HistoryScreen> {
   String selectedFilter = 'All';
 
-  // Sample history data for testing
-  // Each item has a name, activity type, and optional details, along with a icon representing the item
-  final List<Map<String, String>> historyItems = [
-    {
-      'name': 'Milk 2%',
-      'activity': 'Scanned',
-      'details': 'Added to pantry',
-      'category': 'Dairy',
-      'quantity': '3 cartons',
-      'expirationDate': '2026-11-15',
-      'icon': '🥛',
-    },
-    {'name': 'Banana', 'activity': 'Searched', 'details': '', 'icon': '🍌'},
-    {
-      'name': 'Cheddar Cheese',
-      'activity': 'Added',
-      'details': 'Added to shopping list',
-      'category': 'Dairy',
-      'quantity': '2 blocks',
-      'expirationDate': '2026-12-15',
-      'icon': '🧀',
-    },
-    {
-      'name': 'Tomato',
-      'activity': 'Scanned',
-      'details': '',
-      'category': 'Vegetables',
-      'quantity': 'Not added',
-      'expirationDate': 'Not added',
-      'icon': '🍅',
-    },
-    {
-      'name': 'Whole Wheat Bread',
-      'activity': 'Searched',
-      'details': '',
-      'category': 'Bakery',
-      'quantity': 'Not added',
-      'expirationDate': 'Not added',
-      'icon': '🍞',
-    },
-  ];
+  late final historyStream = historyDataSource.watchHistory();
 
   // This function opens a pop-up displaying additional details about the product
   void showProductDetails(Map<String, String> item) {
@@ -129,14 +90,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Added a filter for the gorcery history based on the items activity type
-    // The three activity type filters are: All, Searched, Scanned, and Added
-    final filteredItems = selectedFilter == 'All'
-        ? historyItems
-        : historyItems
-              .where((item) => item['activity'] == selectedFilter)
-              .toList();
-
+    // Displays the user's history and activity filters
     return Scaffold(
       appBar: AppBar(title: const Text('History')),
       body: Column(
@@ -175,43 +129,63 @@ class _HistoryScreenState extends State<HistoryScreen> {
           const Divider(height: 1),
 
           Expanded(
-            child: filteredItems.isEmpty
-                // A message 'No history found' is displayed when no items match the filter
-                ? const Center(child: Text('No history found'))
-                : ListView.builder(
-                    itemCount: filteredItems.length,
-                    itemBuilder: (context, index) {
-                      final item = filteredItems[index];
-                      final details = item['details'] ?? '';
+            child: StreamBuilder<List<Map<String, String>>>(
+              stream: historyStream,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(child: Text('Error: ${snapshot.error}'));
+                }
 
-                      return Column(
-                        children: [
-                          ListTile(
-                            leading: Text(
-                              item['icon'] ?? '🛒',
-                              style: const TextStyle(fontSize: 30),
-                            ),
-                            title: Text(
-                              item['name'] ?? '',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            subtitle: Text(
-                              '${item['activity'] ?? ''}'
-                              '${details.isNotEmpty ? ' · $details' : ''}',
-                            ),
-                            trailing: const Icon(Icons.chevron_right),
-                            // Opens the product details pop-up when clicked
-                            onTap: () {
-                              showProductDetails(item);
-                            },
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final historyItems = snapshot.data!;
+
+                // Filters history based on the selected activity
+                final filteredItems = selectedFilter == 'All'
+                    ? historyItems
+                    : historyItems
+                          .where((item) => item['activity'] == selectedFilter)
+                          .toList();
+
+                if (filteredItems.isEmpty) {
+                  return const Center(child: Text('No history found'));
+                }
+
+                return ListView.builder(
+                  itemCount: filteredItems.length,
+                  itemBuilder: (context, index) {
+                    final item = filteredItems[index];
+                    final details = item['details'] ?? '';
+
+                    return Column(
+                      children: [
+                        ListTile(
+                          leading: Text(
+                            item['icon'] ?? '🛒',
+                            style: const TextStyle(fontSize: 30),
                           ),
-                          const Divider(height: 1),
-                        ],
-                      );
-                    },
-                  ),
+                          title: Text(
+                            item['name'] ?? '',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          subtitle: Text(
+                            '${item['activity'] ?? ''}'
+                            '${details.isNotEmpty ? ' · $details' : ''}',
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () {
+                            showProductDetails(item);
+                          },
+                        ),
+                        const Divider(height: 1),
+                      ],
+                    );
+                  },
+                );
+              },
+            ),
           ),
         ],
       ),
