@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import '../../services/open_food_facts_service.dart';
-import '../../models/pantry_item.dart';
-import '../../models/shopping_item.dart'; 
 import 'package:mobile_devices_project/features/pantry/pantry_data_source.dart';
 import 'package:mobile_devices_project/features/shopping_list/shopping_list_data_source.dart';
+import '../../models/pantry_item.dart';
+import '../../models/shopping_item.dart';
+import '../../services/open_food_facts_service.dart';
+import '../../theme/app_theme.dart';
 
 class ProductDetailsScreen extends StatefulWidget {
   final String? barcode;
@@ -25,19 +26,27 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   void initState() {
     super.initState();
     if (widget.localProduct != null) {
-      setState(() {
-        _productData = {
-          'barcode': widget.localProduct!['barcode'] ?? 'N/A',
-          'name': widget.localProduct!['name'],
-          'brand': widget.localProduct!['brand'],
-          'category': widget.localProduct!['category'],
-          'imageUrl': widget.localProduct!['imageUrl'] ?? '',
-          'packageSize': widget.localProduct!['size'] ?? '',
-        };
-        _isLoading = false;
-      });
-    } else if (widget.barcode != null) {
-      _fetchProductDetails(widget.barcode!);
+      final local = widget.localProduct!;
+      _productData = {
+        'barcode': local['barcode']?.toString().trim().isNotEmpty == true
+            ? local['barcode'].toString().trim()
+            : 'N/A',
+        'name': local['name']?.toString().trim().isNotEmpty == true
+            ? local['name'].toString().trim()
+            : 'Unknown Product',
+        'brand': local['brand']?.toString().trim() ?? '',
+        'category': local['category']?.toString().trim().isNotEmpty == true
+            ? local['category'].toString().trim()
+            : 'General',
+        'imageUrl': local['imageUrl']?.toString().trim() ?? '',
+        'packageSize': local['size']?.toString().trim() ?? '',
+      };
+      _isLoading = false;
+    } else if (widget.barcode != null && widget.barcode!.trim().isNotEmpty) {
+      _fetchProductDetails(widget.barcode!.trim());
+    } else {
+      _isLoading = false;
+      _errorMessage = 'No barcode or product selected.';
     }
   }
 
@@ -49,6 +58,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
     try {
       final product = await _openFoodFactsService.getProduct(barcode);
+      if (!mounted) return;
       setState(() {
         _productData = product;
         _isLoading = false;
@@ -57,6 +67,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         }
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
         _errorMessage = 'Failed to load product details: $e';
@@ -83,29 +94,28 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (_errorMessage != null) {
+    if (_errorMessage != null || _productData == null) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, size: 48, color: Colors.red),
+              const Icon(Icons.error_outline, size: 48, color: AppColors.iconRed),
               const SizedBox(height: 16),
               Text(
-                _errorMessage!,
+                _errorMessage ?? 'Unable to load product details.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 16),
+                softWrap: true,
               ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: () {
-                  if (widget.barcode != null) {
-                    _fetchProductDetails(widget.barcode!);
-                  }
-                },
-                child: const Text('Retry'),
-              ),
+              if (widget.barcode != null && widget.barcode!.trim().isNotEmpty) ...[
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: () => _fetchProductDetails(widget.barcode!.trim()),
+                  child: const Text('Retry'),
+                ),
+              ],
             ],
           ),
         ),
@@ -114,18 +124,23 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
     final product = _productData!;
     final imageUrl = product['imageUrl'] as String?;
-    final name = product['name'] as String? ?? 'Unknown Product';
-    final brand = product['brand'] as String? ?? '';
-    final category = product['category'] as String? ?? 'General';
-    final packageSize = product['packageSize'] as String? ?? '';
-    final barcode = product['barcode'] as String? ?? 'N/A';
+    final name = (product['name'] as String?)?.trim().isNotEmpty == true
+        ? (product['name'] as String).trim()
+        : 'Unknown Product';
+    final brand = (product['brand'] as String?)?.trim() ?? '';
+    final category = (product['category'] as String?)?.trim().isNotEmpty == true
+        ? (product['category'] as String).trim()
+        : 'General';
+    final packageSize = (product['packageSize'] as String?)?.trim() ?? '';
+    final barcode = (product['barcode'] as String?)?.trim().isNotEmpty == true
+        ? (product['barcode'] as String).trim()
+        : 'N/A';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Product Image
           if (imageUrl != null && imageUrl.isNotEmpty)
             Center(
               child: ClipRRect(
@@ -149,11 +164,11 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             ),
           const SizedBox(height: 24),
 
-          // Product Name & Brand
           Text(
             name,
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             textAlign: TextAlign.center,
+            softWrap: true,
           ),
           const SizedBox(height: 8),
           if (brand.isNotEmpty)
@@ -161,10 +176,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
               brand,
               style: TextStyle(fontSize: 16, color: Colors.grey[600]),
               textAlign: TextAlign.center,
+              softWrap: true,
             ),
           const SizedBox(height: 24),
 
-          // Details Card
           Card(
             elevation: 2,
             shape: RoundedRectangleBorder(
@@ -189,25 +204,21 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           ),
           const SizedBox(height: 32),
 
-          // Action Button to Add to Pantry
-          ElevatedButton.icon(
+          FilledButton.icon(
             onPressed: () async {
               try {
-                // 1. Create a PantryItem with all required fields
                 final pantryItem = PantryItem(
                   id: DateTime.now().millisecondsSinceEpoch.toString(),
                   name: name,
-                  category: category.isNotEmpty ? category : 'General',
-                  quantity: 1, // Default quantity
-                  unit: 'pcs', // Default unit
+                  category: category,
+                  quantity: 1,
+                  unit: 'pcs',
                 );
 
-                // 2. Save it to your pantry data source
                 await pantryDataSource.addItem(pantryItem);
 
                 if (!context.mounted) return;
 
-                // 3. Show success feedback and return to the previous screen
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text('$name added to your pantry!'),
@@ -227,32 +238,22 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             },
             icon: const Icon(Icons.add_shopping_cart),
             label: const Text('Add to Pantry'),
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
           ),
-
-          // Action Button to Add to Shopping List
           const SizedBox(height: 16),
-          ElevatedButton.icon(
+
+          OutlinedButton.icon(
             onPressed: () async {
               try {
-                // 1. Create a ShoppingItem with all required fields
                 final shoppingItem = ShoppingItem(
                   id: DateTime.now().millisecondsSinceEpoch.toString(),
                   name: name,
-                  quantity: 1, // Default quantity
+                  quantity: 1,
                 );
 
-                // 2. Save it to your shopping list data source
                 await shoppingListDataSource.addItem(shoppingItem);
 
                 if (!context.mounted) return;
 
-                // 3. Show success feedback and return to the previous screen
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text('$name added to your shopping list!'),
@@ -272,10 +273,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             },
             icon: const Icon(Icons.playlist_add),
             label: const Text('Add to Shopping List'),
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
               ),
             ),
           ),
@@ -286,15 +287,28 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
   Widget _buildInfoRow(IconData icon, String label, String value) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: Theme.of(context).primaryColor),
+        Icon(icon, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 16),
-        Text(
-          label,
-          style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16),
+        Flexible(
+          flex: 2,
+          child: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16),
+            softWrap: true,
+          ),
         ),
-        const Spacer(),
-        Text(value, style: TextStyle(color: Colors.grey[700], fontSize: 16)),
+        const SizedBox(width: 12),
+        Expanded(
+          flex: 3,
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: TextStyle(color: Colors.grey[700], fontSize: 16),
+            softWrap: true,
+          ),
+        ),
       ],
     );
   }
