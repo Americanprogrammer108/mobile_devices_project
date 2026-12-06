@@ -1,3 +1,4 @@
+
 // Open a screen from anywhere:
 //    Navigator.pushNamed(context, AppRoutes.settings);
 //    Navigator.pushNamed(context, AppRoutes.productDetails, arguments: barcode);
@@ -19,7 +20,17 @@ class AppRoutes {
 
   static final Map<String, WidgetBuilder> routes = {
     home: (_) => const BottomNav(),
-    productDetails: (_) => const ProductDetailsScreen(),
+    productDetails: (context) {
+      final args = ModalRoute.of(context)!.settings.arguments;
+
+      if (args is Map<String, dynamic>) {
+        return ProductDetailsScreen(localProduct: args);
+      } else if (args is String) {
+        return ProductDetailsScreen(barcode: args);
+      } else {
+        return const ProductDetailsScreen();
+      }
+    },
     scanner: (_) => const ScannerPage(),
     history: (_) => const HistoryScreen(),
     settings: (_) => const SettingsScreen(),

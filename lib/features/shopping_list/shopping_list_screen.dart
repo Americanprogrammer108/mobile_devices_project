@@ -277,17 +277,14 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
           return Column(
             children: [
               const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: filters.map((filter) {
+                  final selected = currentFilter == filter;
 
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: filters.map((filter) {
-                    final selected = currentFilter == filter;
-
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                      ),
+                  return Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: ElevatedButton(
                         onPressed: () {
                           setState(() {
@@ -306,28 +303,48 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
                           '$filter (${getFilterCounts(filter, items)})',
                         ),
                       ),
-                    );
-                  }).toList(),
-                ),
+                    ),
+                  );
+                }).toList(),
               ),
-
               Expanded(
                 child: filteredItems.isEmpty
                     ? Center(
-                  child: Text(
-                    items.isEmpty
-                        ? 'Your shopping list is empty.'
-                        : 'No items in this category.',
-                  ),
-                )
-                    : ListView.builder(
-                  itemCount: filteredItems.length,
-                  itemBuilder: (context, index) {
-                    return buildProductRow(
-                      filteredItems[index],
-                    );
-                  },
-                ),
+                        child: Text(
+                          items.isEmpty
+                              ? 'Your shopping list is empty.'
+                              : 'No items in this category.',
+                        ),
+                      )
+                    : ListView(
+                        children: [
+                          if (currentFilter == 'All')
+                            ...filteredItems
+                                .where((item) => !item.purchased)
+                                .map(buildProductRow)
+                          else
+                            ...filteredItems.map(buildProductRow),
+                          if (currentFilter == 'All' &&
+                              filteredItems.any((item) => item.purchased)) ...[
+                            const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 12,
+                              ),
+                              child: Text(
+                                'Purchased',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            ...filteredItems
+                                .where((item) => item.purchased)
+                                .map(buildProductRow),
+                          ],
+                        ],
+                      ),
               ),
             ],
           );
@@ -337,56 +354,53 @@ class _ShoppingListScreenState extends State<ShoppingListScreen> {
   }
 
   Widget buildProductRow(ShoppingItem item) {
-    return ListTile(
+    return Padding(
       key: ValueKey(item.id),
-
-      leading: Checkbox(
-        value: item.purchased,
-        activeColor: AppColors.btnGreen,
-        onChanged: (value) {
-          if (value != null) {
-            _updatePurchased(item, value);
-          }
-        },
-      ),
-
-      title: Text(
-        item.name,
-        style: TextStyle(
-          decoration: item.purchased
-              ? TextDecoration.lineThrough
-              : TextDecoration.none,
-        ),
-      ),
-
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Row(
         children: [
-          IconButton(
-            icon: const Icon(Icons.remove),
-            onPressed: item.purchased || item.quantity <= 1
-                ? null
-                : () => _updateQuantity(
-              item,
-              item.quantity - 1,
+          Checkbox(
+            value: item.purchased,
+            activeColor: AppColors.btnGreen,
+            onChanged: (value) {
+              if (value != null) {
+                _updatePurchased(item, value);
+              }
+            },
+          ),
+          Expanded(
+            child: Opacity(
+              opacity: item.purchased ? 0.4 : 1.0,
+              child: Text(
+                item.name,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ),
-
-          Text('${item.quantity}'),
-
-          IconButton(
-            icon: const Icon(Icons.add),
-            onPressed: item.purchased
-                ? null
-                : () => _updateQuantity(
-              item,
-              item.quantity + 1,
+          Opacity(
+            opacity: item.purchased ? 0.4 : 1.0,
+            child: Row(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.remove),
+                  onPressed: item.purchased || item.quantity <= 1
+                      ? null
+                      : () => _updateQuantity(item, item.quantity - 1),
+                ),
+                Text('${item.quantity}'),
+                IconButton(
+                  icon: const Icon(Icons.add),
+                  onPressed: item.purchased
+                      ? null
+                      : () => _updateQuantity(item, item.quantity + 1),
+                ),
+              ],
             ),
           ),
 
           IconButton(
             icon: const Icon(
-              Icons.delete,
+              Icons.delete_outline,
               color: AppColors.iconRed,
             ),
             onPressed: () => _deleteItem(item),
