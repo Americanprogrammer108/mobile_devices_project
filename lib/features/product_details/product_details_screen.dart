@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:mobile_devices_project/features/pantry/pantry_data_source.dart';
 import 'package:mobile_devices_project/features/shopping_list/shopping_list_data_source.dart';
-import '../../models/pantry_item.dart';
 import '../../models/shopping_item.dart';
 import '../../services/open_food_facts_service.dart';
 import '../../theme/app_theme.dart';
@@ -233,7 +231,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                 ),
               );
 
-              if (context.mounted && saved == true) {
+              if (mounted && saved == true) {
                 Navigator.pop(context);
               }
             },
@@ -253,7 +251,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
                 await shoppingListDataSource.addItem(shoppingItem);
 
-                if (!context.mounted) return;
+                if (!mounted) return;
 
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -263,7 +261,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                 );
                 Navigator.pop(context);
               } catch (e) {
-                if (!context.mounted) return;
+                if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text('Failed to add to shopping list: $e'),
