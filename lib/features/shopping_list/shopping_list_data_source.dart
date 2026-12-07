@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../models/shopping_item.dart';
 import '../../services/firestore_service.dart';
@@ -40,7 +41,7 @@ class FireStoneShoppingListDataSource implements ShoppingListDataSource {
         'quantity': item.quantity.toString(),
       });
     } catch (error) {
-      print('Unable to save history: $error');
+      debugPrint('Unable to save history: $error');
     }
   }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../services/firestore_service.dart';
 import '../../services/expiry_reminder_time.dart';
@@ -78,7 +79,7 @@ class FireStonePantryDataSource implements PantryDataSource {
             'Not added',
       });
     } catch (error) {
-      print('Unable to save history: $error');
+      debugPrint('Unable to save history: $error');
     }
   }
 
