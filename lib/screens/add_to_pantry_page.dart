@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../services/expiry_reminder_time.dart';
+import '../features/history/history_data_source.dart';
 
 class AddToPantryPage extends StatefulWidget {
   final String barcode;
@@ -137,6 +138,21 @@ class _AddToPantryPageState extends State<AddToPantryPage> {
             'createdAt': FieldValue.serverTimestamp(),
             'createdBy': user.uid,
           });
+
+      try {
+        await historyDataSource.addHistory({
+          'name': _nameController.text.trim(),
+          'activity': 'Added',
+          'details': 'Added to pantry',
+          'category': _category,
+          'quantity': _quantityController.text.trim(),
+          'expirationDate':
+              _expirationDate?.toIso8601String().split('T').first ??
+              'Not added',
+        });
+      } catch (error) {
+        debugPrint('Unable to save history: $error');
+      }
 
       if (!mounted) return;
 

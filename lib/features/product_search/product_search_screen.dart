@@ -6,6 +6,7 @@ import '../../models/product_search_mode.dart';
 import '../../services/open_food_facts_service.dart';
 import '../../screens/scanner_page.dart';
 import '../product_details/product_details_screen.dart';
+import '../history/history_data_source.dart';
 
 class ProductSearchScreen extends StatefulWidget {
   final ProductSearchMode mode;
@@ -101,7 +102,10 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
 
     // Automatically open the scanned product.
     if (scanned) {
-      await _open(products.isEmpty ? generic : products.first);
+      await _open(
+        products.isEmpty ? generic : products.first,
+        activity: 'Scanned',
+      );
     }
   }
 
@@ -121,7 +125,11 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
   }
 
   // Opens product details and preserves existing search history.
-  Future<void> _open(Map<String, dynamic> product, {bool record = true}) async {
+  Future<void> _open(
+    Map<String, dynamic> product, {
+    bool record = true,
+    String activity = 'Searched',
+  }) async {
     if (record) {
       final uid = FirebaseAuth.instance.currentUser?.uid;
 
@@ -153,6 +161,18 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
           }
         } catch (error) {
           debugPrint('Search history: $error');
+        }
+
+        // Records searched or scanned products in History
+        try {
+          await historyDataSource.addHistory({
+            'name': product['name']?.toString() ?? 'Unknown product',
+            'activity': activity,
+            'details': '',
+            'category': product['category']?.toString() ?? 'Unknown',
+          });
+        } catch (error) {
+          debugPrint('Unable to save history: $error');
         }
       }
     }

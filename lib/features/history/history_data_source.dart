@@ -14,6 +14,7 @@ class HistoryDataSource {
             final data = doc.data();
 
             return {
+              'id': doc.id,
               'name': data['name']?.toString() ?? '',
               'activity': data['activity']?.toString() ?? '',
               'details': data['details']?.toString() ?? '',
@@ -33,6 +34,20 @@ class HistoryDataSource {
       ...item,
       'createdAt': FieldValue.serverTimestamp(),
     });
+  }
+
+  // Deletes an individual history item
+  Future<void> deleteHistory(String id) async {
+    await _service.history.doc(id).delete();
+  }
+
+  // Clears all history items
+  Future<void> clearHistory() async {
+    final snapshot = await _service.history.get();
+
+    for (final doc in snapshot.docs) {
+      await doc.reference.delete();
+    }
   }
 }
 

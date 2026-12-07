@@ -14,6 +14,81 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   late final historyStream = historyDataSource.watchHistory();
 
+  // Confirms and removes an individual history item
+  Future<void> removeHistoryItem(Map<String, String> item) async {
+    final id = item['id'];
+
+    if (id == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove History Item'),
+        content: Text(
+          'Are you sure you want to remove ${item['name']} from history?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remove', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      try {
+        await historyDataSource.deleteHistory(id);
+      } catch (error) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to remove history item')),
+        );
+      }
+    }
+  }
+
+  // Confirms and clears all history items
+  Future<void> clearAllHistory() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clear All History'),
+        content: const Text(
+          'Are you sure you want to clear all history? '
+          'This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Clear All', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      try {
+        await historyDataSource.clearHistory();
+      } catch (error) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to clear all history')),
+        );
+      }
+    }
+  }
+
   // This function opens a pop-up displaying additional details about the product
   void showProductDetails(Map<String, String> item) {
     showDialog(
@@ -92,7 +167,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget build(BuildContext context) {
     // Displays the user's history and activity filters
     return Scaffold(
-      appBar: AppBar(title: const Text('History')),
+      appBar: AppBar(
+        title: const Text('History'),
+        actions: [
+          TextButton(
+            onPressed: clearAllHistory,
+            child: const Text(
+              'Clear All',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           // List of options for filters
@@ -174,7 +260,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             '${item['activity'] ?? ''}'
                             '${details.isNotEmpty ? ' · $details' : ''}',
                           ),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: IconButton(
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              color: Colors.red,
+                            ),
+                            tooltip: 'Remove history item',
+                            onPressed: () {
+                              removeHistoryItem(item);
+                            },
+                          ),
                           onTap: () {
                             showProductDetails(item);
                           },
