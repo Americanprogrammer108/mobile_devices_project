@@ -1,21 +1,20 @@
-import 'dart:async';
-
+import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 
-import '../../routing/app_routes.dart';
-import 'package:openfoodfacts/openfoodfacts.dart';
-import '../../screens/product_lookup_page.dart';
 import '../../models/product_search_mode.dart';
+import '../../services/open_food_facts_service.dart';
+import '../../screens/scanner_page.dart';
+import '../product_details/product_details_screen.dart';
 
 class ProductSearchScreen extends StatefulWidget {
   final ProductSearchMode mode;
+  final String? initialQuery;
 
   const ProductSearchScreen({
     super.key,
     this.mode = ProductSearchMode.pantry,
+    this.initialQuery,
   });
 
   @override
@@ -24,307 +23,232 @@ class ProductSearchScreen extends StatefulWidget {
 
 class _ProductSearchScreenState extends State<ProductSearchScreen> {
   final _controller = TextEditingController();
-  List<Product> _results = [];
-  bool _loading = false;
-  String? _error;
-  int _requestId = 0;
-  Timer? _searchDebounce;
+  final _service = OpenFoodFactsService();
 
-  static const List<ProductField> _fields = [
-    ProductField.BARCODE,
-    ProductField.NAME,
-    ProductField.BRANDS,
-    ProductField.QUANTITY,
-    ProductField.CATEGORIES,
-    ProductField.IMAGE_FRONT_SMALL_URL,
-  ];
+  List<Map<String, dynamic>> _results = [];
+
+  bool _loading = false;
+  String? _message;
+  int _requestId = 0;
 
   @override
   void initState() {
     super.initState();
-    OpenFoodAPIConfiguration.userAgent = UserAgent(
-      name: 'Smart Pantry',
-      version: '1.0.0',
-    );
+
+    if (widget.initialQuery?.trim().isNotEmpty == true) {
+      _controller.text = widget.initialQuery!.trim();
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _search();
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
-    _searchDebounce?.cancel();
     _controller.dispose();
+    _service.dispose();
     super.dispose();
   }
 
-  CollectionReference<Map<String, dynamic>> _historyFor(String uid) {
-    return FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .collection('historyList');
-  }
-
-  Map<String, dynamic> _productData(Product product) {
-    return {
-      'name': product.productName ?? 'Unknown product',
-      'brand': product.brands ?? '',
-      'size': product.quantity ?? '',
-      'category': product.categories ?? '',
-      'barcode': product.barcode ?? '',
-      'imageUrl': product.imageFrontSmallUrl ?? '',
-      // Keep the icon key expected by the existing product-details route.
-      'image': Icons.shopping_bag,
-    };
-  }
-
-  Future<void> _saveSearchHistory(Product product) async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) {
-      throw FirebaseAuthException(
-        code: 'unauthenticated',
-        message: 'Sign in before saving search history.',
-      );
-    }
-
-    final data = _productData(product);
-    final history = _historyFor(uid);
-    await history.add({
-      'name': data['name'],
-      'brand': data['brand'],
-      'size': data['size'],
-      'category': data['category'],
-      'barcode': data['barcode'],
-      'imageUrl': data['imageUrl'],
-      'searchedAt': FieldValue.serverTimestamp(),
-    });
-
-    // The list starts empty. When the 21st item is added, delete the oldest.
-    final newest = await history
-        .orderBy('searchedAt', descending: true)
-        .limit(21)
-        .get();
-
-    if (newest.docs.length > 20) {
-      final batch = FirebaseFirestore.instance.batch();
-      for (final oldDocument in newest.docs.skip(20)) {
-        batch.delete(oldDocument.reference);
-      }
-      await batch.commit();
-    }
-  }
-
-  Future<void> _openProduct(Product product) async {
-    try {
-      await _saveSearchHistory(product);
-    } on FirebaseException catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message ?? error.code)),
-      );
-      return;
-    }
-
-    if (!mounted) return;
-    Navigator.pushNamed(
-      context,
-      AppRoutes.productDetails,
-      arguments: _productData(product),
-    );
-  }
-
-  Future<void> _search() async {
-    _searchDebounce?.cancel();
+  // Searches for real products and creates a generic fallback.
+  Future<void> _search({bool scanned = false}) async {
     final query = _controller.text.trim();
+
     if (query.isEmpty) {
-      ++_requestId;
-      setState(() {
-        _loading = false;
-        _error = null;
-        _results = [];
-      });
       return;
     }
 
-    final requestId = ++_requestId;
+    final id = ++_requestId;
+
+    final generic = OpenFoodFactsService.generic(query);
+
+    // Display the generic item immediately.
     setState(() {
       _loading = true;
-      _error = null;
-      _results = [];
+      _message = null;
+      _results = [generic];
     });
 
-    final config = ProductSearchQueryConfiguration(
-      language: OpenFoodFactsLanguage.ENGLISH,
-      fields: _fields,
-      parametersList: [
-        SearchTerms(
-          terms: query.split(RegExp(r'\s+')).where((term) => term.isNotEmpty).toList(),
-        ),
-        const PageSize(size: 20),
-        const PageNumber(page: 1),
-        const SortBy(option: SortOption.POPULARITY),
-      ],
-      version: ProductQueryVersion.latestVersion,
-    );
+    List<Map<String, dynamic>> products = [];
+    String? message;
 
     try {
-      final SearchResult result = await OpenFoodAPIClient.searchProducts(
-        null,
-        config,
-      );
-      if (!mounted || requestId != _requestId) return;
-      final products = result.products ?? const <Product>[];
-      setState(() {
-        _results = products;
-        _error = products.isEmpty ? 'No products found.' : null;
-        _loading = false;
-      });
-    } catch (error, stackTrace) {
-      if (!mounted || requestId != _requestId) return;
-      debugPrint('Open Food Facts name search failed: $error');
-      debugPrintStack(stackTrace: stackTrace);
-      setState(() {
-        _error = kDebugMode
-            ? 'Open Food Facts search failed: $error'
-            : 'Could not reach Open Food Facts. Check your connection.';
-        _loading = false;
-      });
+      products = await _service.searchProducts(query);
+
+      if (products.isEmpty) {
+        message = 'No matching products. You can add a generic item.';
+      }
+    } catch (error) {
+      debugPrint('Open Food Facts: $error');
+
+      message =
+          'Product database unavailable. '
+          'You can still add a generic item.';
+    }
+
+    if (!mounted || id != _requestId) {
+      return;
+    }
+
+    setState(() {
+      _results = [...products, generic];
+      _loading = false;
+      _message = message;
+    });
+
+    // Automatically open the scanned product.
+    if (scanned) {
+      await _open(products.isEmpty ? generic : products.first);
     }
   }
 
-  void _openProductLookup() {
-    Navigator.of(
+  // Opens the existing barcode scanner.
+  Future<void> _scan() async {
+    final code = await Navigator.of(
       context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const ProductLookupPage()));
+    ).push<String>(MaterialPageRoute(builder: (_) => const ScannerPage()));
+
+    if (!mounted || code == null || code.isEmpty) {
+      return;
+    }
+
+    _controller.text = code;
+
+    await _search(scanned: true);
   }
 
-  Widget _productImage(Product product) {
-    final imageUrl = product.imageFrontSmallUrl;
-    if (imageUrl == null || imageUrl.isEmpty) {
-      return const Icon(Icons.shopping_bag, size: 40);
+  // Opens product details and preserves existing search history.
+  Future<void> _open(Map<String, dynamic> product, {bool record = true}) async {
+    if (record) {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+
+      if (uid != null) {
+        try {
+          final history = FirebaseFirestore.instance
+              .collection('users')
+              .doc(uid)
+              .collection('historyList');
+
+          await history.add({
+            ...product,
+            'searchedAt': FieldValue.serverTimestamp(),
+          });
+
+          // Retain only the 20 most recent product searches.
+          final newest = await history
+              .orderBy('searchedAt', descending: true)
+              .get();
+
+          if (newest.docs.length > 20) {
+            final batch = FirebaseFirestore.instance.batch();
+
+            for (final oldDocument in newest.docs.skip(20)) {
+              batch.delete(oldDocument.reference);
+            }
+
+            await batch.commit();
+          }
+        } catch (error) {
+          debugPrint('Search history: $error');
+        }
+      }
     }
-    return Image.network(
-      imageUrl,
-      width: 48,
-      height: 48,
-      fit: BoxFit.contain,
-      errorBuilder: (context, error, stackTrace) =>
-      const Icon(Icons.shopping_bag, size: 40),
+
+    if (!mounted) {
+      return;
+    }
+
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ProductDetailsScreen(localProduct: product),
+      ),
     );
   }
 
-  Widget _historyImage(String? imageUrl) {
-    if (imageUrl == null || imageUrl.isEmpty) {
-      return const Icon(Icons.history, size: 40);
-    }
-    return Image.network(
-      imageUrl,
-      width: 48,
-      height: 48,
-      fit: BoxFit.contain,
-      errorBuilder: (context, error, stackTrace) =>
-      const Icon(Icons.history, size: 40),
+  // Displays a real or generic product.
+  Widget _tile(Map<String, dynamic> product, {bool record = true}) {
+    final url = product['imageUrl']?.toString() ?? '';
+    final generic = product['generic'] == true;
+
+    return Card(
+      child: ListTile(
+        leading: url.isEmpty
+            ? const Icon(Icons.shopping_bag)
+            : Image.network(
+                url,
+                width: 48,
+                height: 48,
+                fit: BoxFit.contain,
+                errorBuilder: (_, error, stack) {
+                  return const Icon(Icons.shopping_bag);
+                },
+              ),
+
+        title: Text(product['name']?.toString() ?? 'Unknown product'),
+
+        subtitle: Text(
+          generic
+              ? 'Generic item • enter details manually'
+              : [product['brand'], product['size']]
+                    .where((v) => v != null && v.toString().isNotEmpty)
+                    .join(' • '),
+        ),
+
+        trailing: const Icon(Icons.chevron_right),
+
+        onTap: () => _open(product, record: record),
+      ),
     );
   }
 
-  Widget _buildRecentSearches() {
+  // Displays existing recent product searches.
+  Widget _recent() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
+
     if (uid == null) {
-      return const Center(child: Text('Sign in to view search history.'));
+      return const Center(child: Text('Sign in to view history.'));
     }
 
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: _historyFor(uid)
+      stream: FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .collection('historyList')
           .orderBy('searchedAt', descending: true)
-          .limit(20)
+          .limit(50)
           .snapshots(),
+
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(
-            child: Text(
-              'Could not load history: ${snapshot.error}',
-            ),
+            child: Text('Could not load history: ${snapshot.error}'),
           );
         }
+
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final historyItems = snapshot.data!.docs;
-        if (historyItems.isEmpty) {
+        final items = snapshot.data!.docs
+            .map((d) => d.data())
+            .where(
+              (d) =>
+                  d['activity'] == null ||
+                  d['activity'] == 'Searched' ||
+                  d['activity'] == 'Scanned',
+            )
+            .take(20)
+            .toList();
+
+        if (items.isEmpty) {
           return const Center(child: Text('No recent searches yet.'));
         }
 
-        return ListView.builder(
-          itemCount: historyItems.length,
-          itemBuilder: (context, index) {
-            final item = historyItems[index].data();
-            final size = item['size'] as String? ?? '';
-            final brand = item['brand'] as String? ?? '';
-            final details = <String>[
-              if (size.isNotEmpty) size,
-              if (brand.isNotEmpty) brand,
-            ].join(' • ');
-            final imageUrl = item['imageUrl'] as String?;
-            final productData = <String, dynamic>{
-              ...item,
-              'image': Icons.shopping_bag,
-            };
-
-            return Card(
-              child: ListTile(
-                leading: _historyImage(imageUrl),
-                title: Text(item['name'] as String? ?? 'Unknown product'),
-                subtitle: Text(details),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  Navigator.pushNamed(
-                    context,
-                    AppRoutes.productDetails,
-                    arguments: productData,
-                  );
-                },
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildResults() {
-    if (_loading && _results.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (_results.isEmpty) {
-      final message = _error ??
-          (_controller.text.trim().isEmpty
-              ? 'Search for a product or scan its barcode.'
-              : 'Tap search to see results.');
-      return Center(
-        child: Text(message),
-      );
-    }
-
-    return ListView.builder(
-      itemCount: _results.length,
-      itemBuilder: (context, index) {
-        final product = _results[index];
-        final name = product.productName ?? 'Unknown product';
-        final brand = product.brands ?? '';
-        final quantity = product.quantity ?? '';
-        final subtitle = <String>[
-          if (quantity.isNotEmpty) quantity,
-          if (brand.isNotEmpty) brand,
-        ].join(' • ');
-
-        return Card(
-          child: ListTile(
-            leading: _productImage(product),
-            title: Text(name),
-            subtitle: Text(subtitle),
-            trailing: IconButton(
-              icon: const Icon(Icons.chevron_right),
-              onPressed: () => _openProduct(product),
-            ),
-          ),
+        return ListView(
+          children: [for (final item in items) _tile(item, record: false)],
         );
       },
     );
@@ -332,8 +256,6 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final showingHistory = _controller.text.trim().isEmpty && !_loading;
-
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -342,63 +264,69 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
               : 'Product Search',
         ),
       ),
+
       body: Padding(
         padding: const EdgeInsets.all(16),
+
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+
           children: [
             TextField(
               controller: _controller,
+
               textInputAction: TextInputAction.search,
+
               onSubmitted: (_) => _search(),
-              onChanged: (value) {
-                _searchDebounce?.cancel();
-                final requestId = ++_requestId;
-                final query = value.trim();
+
+              onChanged: (_) {
+                ++_requestId;
+
                 setState(() {
-                  _loading = query.isNotEmpty;
-                  _error = null;
                   _results = [];
+                  _loading = false;
+                  _message = null;
                 });
-                if (query.isNotEmpty) {
-                  _searchDebounce = Timer(
-                    const Duration(milliseconds: 400),
-                    () {
-                      if (mounted && requestId == _requestId) {
-                        _search();
-                      }
-                    },
-                  );
-                }
               },
+
               decoration: InputDecoration(
-                hintText: 'Search for a product (e.g., "nutella")',
+                hintText: 'Search product name or barcode',
+
+                border: const OutlineInputBorder(),
+
                 suffixIcon: Row(
                   mainAxisSize: MainAxisSize.min,
+
                   children: [
                     IconButton(
                       icon: const Icon(Icons.search),
-                      onPressed: _search,
+                      onPressed: () => _search(),
                     ),
+
                     IconButton(
                       icon: const Icon(Icons.qr_code_scanner),
-                      onPressed: _openProductLookup,
+                      onPressed: _scan,
                     ),
                   ],
                 ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                ),
               ),
             ),
+
             const SizedBox(height: 12),
-            Text(
-              showingHistory ? 'Recent searches' : 'Search Results',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
+
+            if (_loading) const LinearProgressIndicator(),
+
+            if (_message != null)
+              Padding(padding: const EdgeInsets.all(8), child: Text(_message!)),
+
             Expanded(
-              child: showingHistory ? _buildRecentSearches() : _buildResults(),
+              child: _controller.text.trim().isEmpty
+                  ? _recent()
+                  : _results.isEmpty
+                  ? const Center(child: Text('Tap search to find products.'))
+                  : ListView(
+                      children: [for (final item in _results) _tile(item)],
+                    ),
             ),
           ],
         ),

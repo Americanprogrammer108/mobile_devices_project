@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:mobile_devices_project/features/pantry/pantry_data_source.dart';
 import 'package:mobile_devices_project/features/shopping_list/shopping_list_data_source.dart';
-import '../../models/pantry_item.dart';
 import '../../models/shopping_item.dart';
 import '../../services/open_food_facts_service.dart';
 import '../../theme/app_theme.dart';
+import '../../screens/add_to_pantry_page.dart';
 
 class ProductDetailsScreen extends StatefulWidget {
   final String? barcode;
@@ -28,6 +27,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     if (widget.localProduct != null) {
       final local = widget.localProduct!;
       _productData = {
+        'generic': local['generic'] == true,
         'barcode': local['barcode']?.toString().trim().isNotEmpty == true
             ? local['barcode'].toString().trim()
             : 'N/A',
@@ -39,7 +39,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             ? local['category'].toString().trim()
             : 'General',
         'imageUrl': local['imageUrl']?.toString().trim() ?? '',
-        'packageSize': local['size']?.toString().trim() ?? '',
+        'packageSize':
+            (local['size'] ?? local['packageSize'])?.toString().trim() ?? '',
       };
       _isLoading = false;
     } else if (widget.barcode != null && widget.barcode!.trim().isNotEmpty) {
@@ -58,19 +59,25 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
     try {
       final product = await _openFoodFactsService.getProduct(barcode);
+
       if (!mounted) return;
+
       setState(() {
-        _productData = product;
+        _productData = product ?? OpenFoodFactsService.generic(barcode);
+
         _isLoading = false;
-        if (product == null) {
-          _errorMessage = 'Product not found in Open Food Facts database.';
-        }
+        _errorMessage = null;
       });
-    } catch (e) {
+    } catch (error) {
+      debugPrint('Barcode lookup failed: $error');
+
       if (!mounted) return;
+
       setState(() {
+        _productData = OpenFoodFactsService.generic(barcode);
+
         _isLoading = false;
-        _errorMessage = 'Failed to load product details: $e';
+        _errorMessage = null;
       });
     }
   }
@@ -101,7 +108,11 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, size: 48, color: AppColors.iconRed),
+              const Icon(
+                Icons.error_outline,
+                size: 48,
+                color: AppColors.iconRed,
+              ),
               const SizedBox(height: 16),
               Text(
                 _errorMessage ?? 'Unable to load product details.',
@@ -109,7 +120,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                 style: const TextStyle(fontSize: 16),
                 softWrap: true,
               ),
-              if (widget.barcode != null && widget.barcode!.trim().isNotEmpty) ...[
+              if (widget.barcode != null &&
+                  widget.barcode!.trim().isNotEmpty) ...[
                 const SizedBox(height: 24),
                 FilledButton(
                   onPressed: () => _fetchProductDetails(widget.barcode!.trim()),
@@ -206,34 +218,21 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
           FilledButton.icon(
             onPressed: () async {
-              try {
-                final pantryItem = PantryItem(
-                  id: DateTime.now().millisecondsSinceEpoch.toString(),
-                  name: name,
-                  category: category,
-                  quantity: 1,
-                  unit: 'pcs',
-                );
-
-                await pantryDataSource.addItem(pantryItem);
-
-                if (!context.mounted) return;
-
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('$name added to your pantry!'),
-                    behavior: SnackBarBehavior.floating,
+              final saved = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (_) => AddToPantryPage(
+                    barcode: barcode == 'N/A' ? '' : barcode,
+                    productName: name,
+                    brand: brand,
+                    packageSize: packageSize,
+                    imageUrl: imageUrl ?? '',
+                    suggestedCategory: category,
                   ),
-                );
+                ),
+              );
+
+              if (mounted && saved == true) {
                 Navigator.pop(context);
-              } catch (e) {
-                if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Failed to add to pantry: $e'),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
               }
             },
             icon: const Icon(Icons.add_shopping_cart),
@@ -252,7 +251,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
                 await shoppingListDataSource.addItem(shoppingItem);
 
-                if (!context.mounted) return;
+                if (!mounted) return;
 
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -262,7 +261,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                 );
                 Navigator.pop(context);
               } catch (e) {
-                if (!context.mounted) return;
+                if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text('Failed to add to shopping list: $e'),

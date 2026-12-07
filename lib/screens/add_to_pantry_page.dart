@@ -28,7 +28,10 @@ class AddToPantryPage extends StatefulWidget {
 
 class _AddToPantryPageState extends State<AddToPantryPage> {
   final _formKey = GlobalKey<FormState>();
+
   final _quantityController = TextEditingController(text: '1');
+
+  late final TextEditingController _nameController;
 
   final _categories = [
     'Dairy',
@@ -43,21 +46,30 @@ class _AddToPantryPageState extends State<AddToPantryPage> {
 
   late String _category;
 
+  DateTime? _expirationDate;
+  bool _saving = false;
+
   @override
   void initState() {
     super.initState();
+
+    // Allow unidentified products to be named manually.
+    _nameController = TextEditingController(
+      text: widget.productName.toLowerCase() == 'unknown product'
+          ? ''
+          : widget.productName,
+    );
 
     _category = _categories.contains(widget.suggestedCategory)
         ? widget.suggestedCategory
         : 'Other';
   }
 
-  DateTime? _expirationDate;
-  bool _saving = false;
-
   @override
   void dispose() {
     _quantityController.dispose();
+    _nameController.dispose();
+
     super.dispose();
   }
 
@@ -72,12 +84,16 @@ class _AddToPantryPageState extends State<AddToPantryPage> {
     );
 
     if (selected != null && mounted) {
-      setState(() => _expirationDate = selected);
+      setState(() {
+        _expirationDate = selected;
+      });
     }
   }
 
   Future<void> _saveProduct() async {
-    if (!_formKey.currentState!.validate() || _saving) return;
+    if (!_formKey.currentState!.validate() || _saving) {
+      return;
+    }
 
     final user = FirebaseAuth.instance.currentUser;
 
@@ -85,37 +101,39 @@ class _AddToPantryPageState extends State<AddToPantryPage> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Please sign in first.')));
+
       return;
     }
 
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+    });
 
     try {
-      debugPrint('Expiration date: $_expirationDate');
-
       final remindAt = calculateExpiryReminder(_expirationDate);
 
-      debugPrint('Calculated reminder: $remindAt');
-      debugPrint('Saving pantry item with remindAt=$remindAt');
       await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
           .collection('items')
           .add({
-            'name': widget.productName,
+            'name': _nameController.text.trim(),
+
             'count': int.parse(_quantityController.text.trim()),
+
             'category': _category,
+
             'expirationDate': _expirationDate == null
                 ? null
                 : Timestamp.fromDate(_expirationDate!),
 
-            // Expiration notification
             'remindAt': remindAt == null ? null : Timestamp.fromDate(remindAt),
 
             'barcode': widget.barcode,
             'brand': widget.brand,
             'packageSize': widget.packageSize,
             'imageUrl': widget.imageUrl,
+
             'createdAt': FieldValue.serverTimestamp(),
             'createdBy': user.uid,
           });
@@ -135,7 +153,9 @@ class _AddToPantryPageState extends State<AddToPantryPage> {
       ).showSnackBar(SnackBar(content: Text('Unable to save product: $error')));
     } finally {
       if (mounted) {
-        setState(() => _saving = false);
+        setState(() {
+          _saving = false;
+        });
       }
     }
   }
@@ -146,27 +166,49 @@ class _AddToPantryPageState extends State<AddToPantryPage> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Add to Pantry')),
+
       body: Form(
         key: _formKey,
+
         child: ListView(
           padding: const EdgeInsets.all(16),
+
           children: [
-            Text(
-              widget.productName,
-              style: Theme.of(context).textTheme.titleLarge,
+            TextFormField(
+              controller: _nameController,
+
+              decoration: const InputDecoration(
+                labelText: 'Product name',
+                border: OutlineInputBorder(),
+              ),
+
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Enter a product name';
+                }
+
+                return null;
+              },
             ),
+
             const SizedBox(height: 8),
-            Text(widget.brand),
-            Text(widget.packageSize),
+
+            if (widget.brand.isNotEmpty) Text(widget.brand),
+
+            if (widget.packageSize.isNotEmpty) Text(widget.packageSize),
+
             const SizedBox(height: 24),
 
             TextFormField(
               controller: _quantityController,
+
               keyboardType: TextInputType.number,
+
               decoration: const InputDecoration(
                 labelText: 'Quantity',
                 border: OutlineInputBorder(),
               ),
+
               validator: (value) {
                 final quantity = int.tryParse(value?.trim() ?? '');
 
@@ -182,16 +224,21 @@ class _AddToPantryPageState extends State<AddToPantryPage> {
 
             DropdownButtonFormField<String>(
               initialValue: _category,
+
               decoration: const InputDecoration(
                 labelText: 'Category',
                 border: OutlineInputBorder(),
               ),
+
               items: _categories.map((category) {
                 return DropdownMenuItem(value: category, child: Text(category));
               }).toList(),
+
               onChanged: (value) {
                 if (value != null) {
-                  setState(() => _category = value);
+                  setState(() {
+                    _category = value;
+                  });
                 }
               },
             ),
@@ -200,20 +247,28 @@ class _AddToPantryPageState extends State<AddToPantryPage> {
 
             ListTile(
               title: const Text('Expiration date'),
+
               subtitle: Text(
                 date == null
                     ? 'Not specified'
-                    : '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+                    : '${date.year}-'
+                          '${date.month.toString().padLeft(2, '0')}-'
+                          '${date.day.toString().padLeft(2, '0')}',
               ),
+
               trailing: const Icon(Icons.calendar_month),
+
               onTap: _selectExpirationDate,
             ),
 
             if (_expirationDate != null)
               TextButton(
                 onPressed: () {
-                  setState(() => _expirationDate = null);
+                  setState(() {
+                    _expirationDate = null;
+                  });
                 },
+
                 child: const Text('Clear expiration date'),
               ),
 
@@ -221,6 +276,7 @@ class _AddToPantryPageState extends State<AddToPantryPage> {
 
             ElevatedButton.icon(
               onPressed: _saving ? null : _saveProduct,
+
               icon: _saving
                   ? const SizedBox(
                       width: 18,
@@ -228,6 +284,7 @@ class _AddToPantryPageState extends State<AddToPantryPage> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.add),
+
               label: Text(_saving ? 'Saving...' : 'Add to Pantry'),
             ),
           ],
