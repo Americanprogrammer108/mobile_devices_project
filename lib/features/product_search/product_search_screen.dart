@@ -127,11 +127,30 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
 
       if (uid != null) {
         try {
-          await FirebaseFirestore.instance
+          final history = FirebaseFirestore.instance
               .collection('users')
               .doc(uid)
-              .collection('historyList')
-              .add({...product, 'searchedAt': FieldValue.serverTimestamp()});
+              .collection('historyList');
+
+          await history.add({
+            ...product,
+            'searchedAt': FieldValue.serverTimestamp(),
+          });
+
+          // Retain only the 20 most recent product searches.
+          final newest = await history
+              .orderBy('searchedAt', descending: true)
+              .get();
+
+          if (newest.docs.length > 20) {
+            final batch = FirebaseFirestore.instance.batch();
+
+            for (final oldDocument in newest.docs.skip(20)) {
+              batch.delete(oldDocument.reference);
+            }
+
+            await batch.commit();
+          }
         } catch (error) {
           debugPrint('Search history: $error');
         }
