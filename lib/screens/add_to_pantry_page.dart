@@ -102,59 +102,59 @@ class _AddToPantryPageState extends State<AddToPantryPage> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Please sign in first.')));
-
       return;
     }
+
+    // Capture submitted values before asynchronous operations.
+    final name = _nameController.text.trim();
+    final quantity = int.parse(_quantityController.text.trim());
+    final category = _category;
+    final expirationDate = _expirationDate;
 
     setState(() {
       _saving = true;
     });
 
     try {
-      final remindAt = calculateExpiryReminder(_expirationDate);
+      final remindAt = calculateExpiryReminder(expirationDate);
 
       await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
           .collection('items')
           .add({
-            'name': _nameController.text.trim(),
-
-            'count': int.parse(_quantityController.text.trim()),
-
-            'category': _category,
-
-            'expirationDate': _expirationDate == null
+            'name': name,
+            'count': quantity,
+            'category': category,
+            'expirationDate': expirationDate == null
                 ? null
-                : Timestamp.fromDate(_expirationDate!),
-
+                : Timestamp.fromDate(expirationDate),
             'remindAt': remindAt == null ? null : Timestamp.fromDate(remindAt),
-
             'barcode': widget.barcode,
             'brand': widget.brand,
             'packageSize': widget.packageSize,
             'imageUrl': widget.imageUrl,
-
             'createdAt': FieldValue.serverTimestamp(),
             'createdBy': user.uid,
           });
 
       try {
         await historyDataSource.addHistory({
-          'name': _nameController.text.trim(),
+          'name': name,
           'activity': 'Added',
           'details': 'Added to pantry',
-          'category': _category,
-          'quantity': _quantityController.text.trim(),
+          'category': category,
+          'quantity': quantity.toString(),
           'expirationDate':
-              _expirationDate?.toIso8601String().split('T').first ??
-              'Not added',
-        });
+              expirationDate?.toIso8601String().split('T').first ?? 'Not added',
+        }, uid: user.uid);
       } catch (error) {
         debugPrint('Unable to save history: $error');
       }
 
-      if (!mounted) return;
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != user.uid) {
+        return;
+      }
 
       ScaffoldMessenger.of(
         context,
@@ -162,7 +162,9 @@ class _AddToPantryPageState extends State<AddToPantryPage> {
 
       Navigator.pop(context, true);
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || FirebaseAuth.instance.currentUser?.uid != user.uid) {
+        return;
+      }
 
       ScaffoldMessenger.of(
         context,

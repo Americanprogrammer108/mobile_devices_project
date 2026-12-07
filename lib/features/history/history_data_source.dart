@@ -5,8 +5,9 @@ class HistoryDataSource {
   final FirestoreService _service = FirestoreService();
 
   // Retrieves history whenever the data changes
-  Stream<List<Map<String, String>>> watchHistory() {
-    return _service.history
+  Stream<List<Map<String, String>>> watchHistory({required String uid}) {
+    return _service
+        .historyForUser(uid)
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map(
@@ -29,24 +30,28 @@ class HistoryDataSource {
   }
 
   // Saves a new activity to history
-  Future<void> addHistory(Map<String, String> item) async {
-    await _service.history.add({
+  Future<void> addHistory(
+    Map<String, String> item, {
+    required String uid,
+  }) async {
+    await _service.historyForUser(uid).add({
       ...item,
       'createdAt': FieldValue.serverTimestamp(),
     });
   }
 
   // Deletes an individual history item
-  Future<void> deleteHistory(String id) async {
-    await _service.history.doc(id).delete();
+  Future<void> deleteHistory(String id, {required String uid}) async {
+    await _service.historyForUser(uid).doc(id).delete();
   }
 
   // Clears all history items
-  Future<void> clearHistory() async {
-    final snapshot = await _service.history.get();
+  Future<void> clearHistory({required String uid}) async {
+    final history = _service.historyForUser(uid);
+    final snapshot = await history.get();
 
     for (final doc in snapshot.docs) {
-      await doc.reference.delete();
+      await _service.historyForUser(uid).doc(doc.id).delete();
     }
   }
 }

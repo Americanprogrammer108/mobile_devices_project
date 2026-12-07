@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../services/firestore_service.dart';
 import '../../services/expiry_reminder_time.dart';
@@ -61,11 +61,15 @@ class FireStonePantryDataSource implements PantryDataSource {
   //Saves a new item to Firestore
   @override
   Future<void> addItem(PantryItem item) async {
-    await _service.items.add({
+    final items = _service.items;
+    final uid = items.parent!.id;
+
+    await items.add({
       ..._toData(item),
       'createdAt': FieldValue.serverTimestamp(),
-      'createdBy': FirebaseAuth.instance.currentUser?.uid,
+      'createdBy': uid,
     });
+
     try {
       await historyDataSource.addHistory({
         'name': item.name,
@@ -74,11 +78,11 @@ class FireStonePantryDataSource implements PantryDataSource {
         'category': item.category,
         'quantity': '${item.quantity} ${item.unit}'.trim(),
         'expirationDate':
-            item.expirationDate?.toIso8601String().split('T').first ??
+        item.expirationDate?.toIso8601String().split('T').first ??
             'Not added',
-      });
+      }, uid: uid);
     } catch (error) {
-      print('Unable to save history: $error');
+      debugPrint('Unable to save history: $error');
     }
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import 'history_data_source.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -12,7 +13,22 @@ class HistoryScreen extends StatefulWidget {
 class _HistoryScreenState extends State<HistoryScreen> {
   String selectedFilter = 'All';
 
-  late final historyStream = historyDataSource.watchHistory();
+  late final String? _uid;
+  late final Stream<List<Map<String, String>>> historyStream;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _uid = FirebaseAuth.instance.currentUser?.uid;
+
+    historyStream = _uid == null
+        ? Stream.value(<Map<String, String>>[])
+        : historyDataSource.watchHistory(uid: _uid);
+  }
+
+  bool get _sameAccount =>
+      _uid != null && FirebaseAuth.instance.currentUser?.uid == _uid;
 
   // Confirms and removes an individual history item
   Future<void> removeHistoryItem(Map<String, String> item) async {
@@ -40,11 +56,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ),
     );
 
-    if (confirmed == true && mounted) {
+    if (confirmed == true && mounted && _sameAccount) {
       try {
-        await historyDataSource.deleteHistory(id);
+        await historyDataSource.deleteHistory(id, uid: _uid!);
       } catch (error) {
-        if (!mounted) return;
+        if (!mounted || !_sameAccount) return;
 
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Unable to remove history item')),
@@ -76,11 +92,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ),
     );
 
-    if (confirmed == true && mounted) {
+    if (confirmed == true && mounted && _sameAccount) {
       try {
-        await historyDataSource.clearHistory();
+        await historyDataSource.clearHistory(uid: _uid!);
       } catch (error) {
-        if (!mounted) return;
+        if (!mounted || !_sameAccount) return;
 
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Unable to clear all history')),

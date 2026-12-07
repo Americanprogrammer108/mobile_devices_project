@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../models/shopping_item.dart';
 import '../../services/firestore_service.dart';
@@ -28,19 +29,23 @@ class FireStoneShoppingListDataSource implements ShoppingListDataSource {
 
   @override
   Future<void> addItem(ShoppingItem item) async {
-    await _service.shoppingList.add({
+    final shoppingList = _service.shoppingList;
+    final uid = shoppingList.parent!.id;
+
+    await shoppingList.add({
       ...item.toFirestore(),
       'createdAt': FieldValue.serverTimestamp(),
     });
+
     try {
       await historyDataSource.addHistory({
         'name': item.name,
         'activity': 'Added',
         'details': 'Added to shopping list',
         'quantity': item.quantity.toString(),
-      });
+      }, uid: uid);
     } catch (error) {
-      print('Unable to save history: $error');
+      debugPrint('Unable to save history: $error');
     }
   }
 

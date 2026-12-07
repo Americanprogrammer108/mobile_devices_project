@@ -170,7 +170,7 @@ class _ProductSearchScreenState extends State<ProductSearchScreen> {
             'activity': activity,
             'details': '',
             'category': product['category']?.toString() ?? 'Unknown',
-          });
+          }, uid: uid);
         } catch (error) {
           debugPrint('Unable to save history: $error');
         }
