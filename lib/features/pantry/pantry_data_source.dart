@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../services/firestore_service.dart';
 import '../../services/expiry_reminder_time.dart';
 import '../../models/pantry_item.dart';
+import '../history/history_data_source.dart';
 
 /**
  * The blueprint that the pantry data source must be able to do
@@ -60,11 +61,29 @@ class FireStonePantryDataSource implements PantryDataSource {
   //Saves a new item to Firestore
   @override
   Future<void> addItem(PantryItem item) async {
-    await _service.items.add({
+    final items = _service.items;
+    final uid = items.parent!.id;
+
+    await items.add({
       ..._toData(item),
       'createdAt': FieldValue.serverTimestamp(),
-      'createdBy': FirebaseAuth.instance.currentUser?.uid,
+      'createdBy': uid,
     });
+
+    try {
+      await historyDataSource.addHistory({
+        'name': item.name,
+        'activity': 'Added',
+        'details': 'Added to pantry',
+        'category': item.category,
+        'quantity': '${item.quantity} ${item.unit}'.trim(),
+        'expirationDate':
+        item.expirationDate?.toIso8601String().split('T').first ??
+            'Not added',
+      }, uid: uid);
+    } catch (error) {
+      debugPrint('Unable to save history: $error');
+    }
   }
 
   // Saves changes to an existing item

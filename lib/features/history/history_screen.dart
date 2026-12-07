@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
+import 'history_data_source.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -11,47 +13,97 @@ class HistoryScreen extends StatefulWidget {
 class _HistoryScreenState extends State<HistoryScreen> {
   String selectedFilter = 'All';
 
-  // Sample history data for testing
-  // Each item has a name, activity type, and optional details, along with a icon representing the item
-  final List<Map<String, String>> historyItems = [
-    {
-      'name': 'Milk 2%',
-      'activity': 'Scanned',
-      'details': 'Added to pantry',
-      'category': 'Dairy',
-      'quantity': '3 cartons',
-      'expirationDate': '2026-11-15',
-      'icon': '🥛',
-    },
-    {'name': 'Banana', 'activity': 'Searched', 'details': '', 'icon': '🍌'},
-    {
-      'name': 'Cheddar Cheese',
-      'activity': 'Added',
-      'details': 'Added to shopping list',
-      'category': 'Dairy',
-      'quantity': '2 blocks',
-      'expirationDate': '2026-12-15',
-      'icon': '🧀',
-    },
-    {
-      'name': 'Tomato',
-      'activity': 'Scanned',
-      'details': '',
-      'category': 'Vegetables',
-      'quantity': 'Not added',
-      'expirationDate': 'Not added',
-      'icon': '🍅',
-    },
-    {
-      'name': 'Whole Wheat Bread',
-      'activity': 'Searched',
-      'details': '',
-      'category': 'Bakery',
-      'quantity': 'Not added',
-      'expirationDate': 'Not added',
-      'icon': '🍞',
-    },
-  ];
+  late final String? _uid;
+  late final Stream<List<Map<String, String>>> historyStream;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _uid = FirebaseAuth.instance.currentUser?.uid;
+
+    historyStream = _uid == null
+        ? Stream.value(<Map<String, String>>[])
+        : historyDataSource.watchHistory(uid: _uid);
+  }
+
+  bool get _sameAccount =>
+      _uid != null && FirebaseAuth.instance.currentUser?.uid == _uid;
+
+  // Confirms and removes an individual history item
+  Future<void> removeHistoryItem(Map<String, String> item) async {
+    final id = item['id'];
+
+    if (id == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove History Item'),
+        content: Text(
+          'Are you sure you want to remove ${item['name']} from history?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remove', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted && _sameAccount) {
+      try {
+        await historyDataSource.deleteHistory(id, uid: _uid!);
+      } catch (error) {
+        if (!mounted || !_sameAccount) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to remove history item')),
+        );
+      }
+    }
+  }
+
+  // Confirms and clears all history items
+  Future<void> clearAllHistory() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clear All History'),
+        content: const Text(
+          'Are you sure you want to clear all history? '
+          'This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Clear All', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted && _sameAccount) {
+      try {
+        await historyDataSource.clearHistory(uid: _uid!);
+      } catch (error) {
+        if (!mounted || !_sameAccount) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to clear all history')),
+        );
+      }
+    }
+  }
 
   // This function opens a pop-up displaying additional details about the product
   void showProductDetails(Map<String, String> item) {
@@ -129,16 +181,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Added a filter for the gorcery history based on the items activity type
-    // The three activity type filters are: All, Searched, Scanned, and Added
-    final filteredItems = selectedFilter == 'All'
-        ? historyItems
-        : historyItems
-              .where((item) => item['activity'] == selectedFilter)
-              .toList();
-
+    // Displays the user's history and activity filters
     return Scaffold(
-      appBar: AppBar(title: const Text('History')),
+      appBar: AppBar(
+        title: const Text('History'),
+        actions: [
+          TextButton(
+            onPressed: clearAllHistory,
+            child: const Text(
+              'Clear All',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           // List of options for filters
@@ -175,43 +231,72 @@ class _HistoryScreenState extends State<HistoryScreen> {
           const Divider(height: 1),
 
           Expanded(
-            child: filteredItems.isEmpty
-                // A message 'No history found' is displayed when no items match the filter
-                ? const Center(child: Text('No history found'))
-                : ListView.builder(
-                    itemCount: filteredItems.length,
-                    itemBuilder: (context, index) {
-                      final item = filteredItems[index];
-                      final details = item['details'] ?? '';
+            child: StreamBuilder<List<Map<String, String>>>(
+              stream: historyStream,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(child: Text('Error: ${snapshot.error}'));
+                }
 
-                      return Column(
-                        children: [
-                          ListTile(
-                            leading: Text(
-                              item['icon'] ?? '🛒',
-                              style: const TextStyle(fontSize: 30),
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final historyItems = snapshot.data!;
+
+                // Filters history based on the selected activity
+                final filteredItems = selectedFilter == 'All'
+                    ? historyItems
+                    : historyItems
+                          .where((item) => item['activity'] == selectedFilter)
+                          .toList();
+
+                if (filteredItems.isEmpty) {
+                  return const Center(child: Text('No history found'));
+                }
+
+                return ListView.builder(
+                  itemCount: filteredItems.length,
+                  itemBuilder: (context, index) {
+                    final item = filteredItems[index];
+                    final details = item['details'] ?? '';
+
+                    return Column(
+                      children: [
+                        ListTile(
+                          leading: Text(
+                            item['icon'] ?? '🛒',
+                            style: const TextStyle(fontSize: 30),
+                          ),
+                          title: Text(
+                            item['name'] ?? '',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          subtitle: Text(
+                            '${item['activity'] ?? ''}'
+                            '${details.isNotEmpty ? ' · $details' : ''}',
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              color: Colors.red,
                             ),
-                            title: Text(
-                              item['name'] ?? '',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            subtitle: Text(
-                              '${item['activity'] ?? ''}'
-                              '${details.isNotEmpty ? ' · $details' : ''}',
-                            ),
-                            trailing: const Icon(Icons.chevron_right),
-                            // Opens the product details pop-up when clicked
-                            onTap: () {
-                              showProductDetails(item);
+                            tooltip: 'Remove history item',
+                            onPressed: () {
+                              removeHistoryItem(item);
                             },
                           ),
-                          const Divider(height: 1),
-                        ],
-                      );
-                    },
-                  ),
+                          onTap: () {
+                            showProductDetails(item);
+                          },
+                        ),
+                        const Divider(height: 1),
+                      ],
+                    );
+                  },
+                );
+              },
+            ),
           ),
         ],
       ),
